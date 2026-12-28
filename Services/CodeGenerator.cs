@@ -85,6 +85,12 @@ public class CodeGenerator
             yield return new ScaffoldResult("ApplicationDbContext.cs", classResult.success, classResult.error);
         }
 
+        if (options.GenerateDomainRepository && options.GeneratePersistenceRepository)
+        {
+            var repoDiResult = await InjectPersistenceRepositoryAsync(workspacePath, rootNamespace, entity);
+            yield return new ScaffoldResult("Persistence/DependencyInjection.cs (Repository DI)", repoDiResult.success, repoDiResult.error);
+        }
+
         if (options.InjectWebUIDependencies)
         {
             var webUiDiResult = await InjectWebUIDependencyAsync(workspacePath, rootNamespace, entity);
@@ -383,6 +389,31 @@ public class CodeGenerator
         }
 
         return (false, "Could not find builder.Services insertion point in WebUI/Program.cs");
+    }
+
+    private async Task<(bool success, string? error)> InjectPersistenceRepositoryAsync(string workspacePath, string rootNamespace, EntityModel entity)
+    {
+        var n = entity.EntityName;
+        var relPath = $"src/Infrastructure/{rootNamespace}.Infrastructure.Persistence/DependencyInjection.cs";
+        var fullPath = Path.Combine(workspacePath, relPath.Replace('/', Path.DirectorySeparatorChar));
+        if (!File.Exists(fullPath)) return (false, "Persistence/DependencyInjection.cs not found");
+
+        string source = await File.ReadAllTextAsync(fullPath);
+        if (source.Contains($"I{n}Repository"))
+        {
+            return (true, $"I{n}Repository already registered (skipped)");
+        }
+
+        int returnIndex = source.LastIndexOf("return services;");
+        if (returnIndex >= 0)
+        {
+            string registration = $"services.AddScoped<I{n}Repository, Repositories.{n}Repository>();\n        ";
+            string newSource = source.Insert(returnIndex, registration);
+            await File.WriteAllTextAsync(fullPath, newSource);
+            return (true, null);
+        }
+
+        return (false, "Could not find 'return services;' insertion point in Persistence/DependencyInjection.cs");
     }
 
     private async Task<(bool success, string? error)> InjectNavMenuAsync(string workspacePath, string rootNamespace, EntityModel entity)

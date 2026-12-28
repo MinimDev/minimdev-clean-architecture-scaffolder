@@ -24,24 +24,17 @@ public class Get{{ entity_name }}ByIdQueryHandler : IRequestHandler<Get{{ entity
 
     public async ValueTask<Result<{{ entity_name }}Dto>> Handle(Get{{ entity_name }}ByIdQuery request, CancellationToken cancellationToken)
     {
-        try
-        {
-            var item = await _context.{{ entity_name_plural }}
-                .AsNoTracking()
-                .Where(p => p.Id == request.Id)
-                .ProjectToType<{{ entity_name }}Dto>()
-                .FirstOrDefaultAsync(cancellationToken);
+        var item = await _context.{{ entity_name_plural }}
+            .AsNoTracking()
+            .Where(p => p.Id == request.Id)
+            .ProjectToType<{{ entity_name }}Dto>()
+            .FirstOrDefaultAsync(cancellationToken);
 
-            if (item == null)
-            {
-                return Result<{{ entity_name }}Dto>.Failure($"{{ entity_name }} with ID {request.Id} not found");
-            }
-
-            return Result<{{ entity_name }}Dto>.Success(item);
-        }
-        catch (Exception ex)
+        if (item == null)
         {
-            return Result<{{ entity_name }}Dto>.Failure($"An error occurred while retrieving the {{ entity_name | string.downcase }}: {ex.Message}");
+            return Result<{{ entity_name }}Dto>.Failure($"{{ entity_name }} with ID {request.Id} not found");
         }
+
+        return Result<{{ entity_name }}Dto>.Success(item);
     }
 }

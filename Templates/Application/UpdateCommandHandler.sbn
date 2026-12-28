@@ -34,7 +34,7 @@ public class Update{{ entity_name }}CommandHandler : IRequestHandler<Update{{ en
             );
 
             {{~ if (collection_fk_properties | array.size) > 0 ~}}
-            // TODO: Process collection relations here if necessary. 
+            // TODO: Process collection relations here if necessary.
             // e.g. mapping {{ for prop in collection_fk_properties }}request.{{ prop.name }}{{ if !for.last }}, {{ end }}{{ end }} to {{ entity_name_camel }}
             {{~ end ~}}
 
@@ -46,10 +46,6 @@ public class Update{{ entity_name }}CommandHandler : IRequestHandler<Update{{ en
         catch (DomainException ex)
         {
             return Result.Failure(ex.Message);
-        }
-        catch (Exception ex)
-        {
-            return Result.Failure($"An error occurred while updating the {{ entity_name | string.downcase }}: {ex.Message}");
         }
     }
 }

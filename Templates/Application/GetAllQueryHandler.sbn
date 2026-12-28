@@ -23,41 +23,34 @@ public class GetAll{{ entity_name_plural }}QueryHandler : IRequestHandler<GetAll
 
     public async ValueTask<Result<PaginatedList<{{ entity_name }}Dto>>> Handle(GetAll{{ entity_name_plural }}Query request, CancellationToken cancellationToken)
     {
-        try
+        var query = _context.{{ entity_name_plural }}.AsNoTracking();
+
+        if (!string.IsNullOrWhiteSpace(request.SearchTerm))
         {
-            var query = _context.{{ entity_name_plural }}.AsQueryable();
-
-            if (!string.IsNullOrWhiteSpace(request.SearchTerm))
-            {
-                var searchTerm = request.SearchTerm.ToLower();
-                {{~ string_props = [] ~}}
-                {{~ for prop in dto_properties ~}}
-                    {{~ if prop.data_type == "string" ~}}
-                        {{~ string_props = string_props | array.add prop.name ~}}
-                    {{~ end ~}}
+            var searchTerm = request.SearchTerm.ToLower();
+            {{~ string_props = [] ~}}
+            {{~ for prop in dto_properties ~}}
+                {{~ if prop.data_type == "string" ~}}
+                    {{~ string_props = string_props | array.add prop.name ~}}
                 {{~ end ~}}
-                {{~ if (string_props | array.size) > 0 ~}}
-                query = query.Where(p => 
-                    {{~ for sp in string_props ~}}
-                    (p.{{ sp }} != null && p.{{ sp }}.ToLower().Contains(searchTerm)){{ if !for.last }} ||{{ end }}
-                    {{~ end ~}}
-                );
+            {{~ end ~}}
+            {{~ if (string_props | array.size) > 0 ~}}
+            query = query.Where(p =>
+                {{~ for sp in string_props ~}}
+                (p.{{ sp }} != null && p.{{ sp }}.ToLower().Contains(searchTerm)){{ if !for.last }} ||{{ end }}
                 {{~ end ~}}
-            }
-
-            var dtos = query.ProjectToType<{{ entity_name }}Dto>();
-
-            var paginatedList = await PaginatedList<{{ entity_name }}Dto>.CreateAsync(
-                dtos,
-                request.PageNumber,
-                request.PageSize
             );
+            {{~ end ~}}
+        }
 
-            return Result<PaginatedList<{{ entity_name }}Dto>>.Success(paginatedList);
-        }
-        catch (Exception ex)
-        {
-            return Result<PaginatedList<{{ entity_name }}Dto>>.Failure($"An error occurred while retrieving {{ entity_name_plural | string.downcase }}: {ex.Message}");
-        }
+        var dtos = query.ProjectToType<{{ entity_name }}Dto>();
+
+        var paginatedList = await PaginatedList<{{ entity_name }}Dto>.CreateAsync(
+            dtos,
+            request.PageNumber,
+            request.PageSize
+        );
+
+        return Result<PaginatedList<{{ entity_name }}Dto>>.Success(paginatedList);
     }
 }

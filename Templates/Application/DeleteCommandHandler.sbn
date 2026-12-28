@@ -16,22 +16,15 @@ public class Delete{{ entity_name }}CommandHandler : IRequestHandler<Delete{{ en
 
     public async ValueTask<Result> Handle(Delete{{ entity_name }}Command request, CancellationToken cancellationToken)
     {
-        try
+        var {{ entity_name_camel }} = await _unitOfWork.Repository<{{ entity_name }}>().GetByIdAsync(request.Id, cancellationToken);
+        if ({{ entity_name_camel }} == null)
         {
-            var {{ entity_name_camel }} = await _unitOfWork.Repository<{{ entity_name }}>().GetByIdAsync(request.Id, cancellationToken);
-            if ({{ entity_name_camel }} == null)
-            {
-                return Result.Failure($"{{ entity_name }} with ID {request.Id} not found");
-            }
-
-            _unitOfWork.Repository<{{ entity_name }}>().Delete({{ entity_name_camel }});
-            await _unitOfWork.SaveChangesAsync(cancellationToken);
-
-            return Result.Success();
+            return Result.Failure($"{{ entity_name }} with ID {request.Id} not found");
         }
-        catch (Exception ex)
-        {
-            return Result.Failure($"An error occurred while deleting the {{ entity_name | string.downcase }}: {ex.Message}");
-        }
+
+        _unitOfWork.Repository<{{ entity_name }}>().Delete({{ entity_name_camel }});
+        await _unitOfWork.SaveChangesAsync(cancellationToken);
+
+        return Result.Success();
     }
 }
