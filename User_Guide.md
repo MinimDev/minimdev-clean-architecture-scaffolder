@@ -19,7 +19,7 @@ Make sure the path to your target `.NET` solution is accessible.
 3. **Entity Name:** Enter the singular name of your entity (e.g., `Supplier`, `Product`, `Customer`). The engine will automatically determine the plural form.
 4. **Properties:** Add properties for your entity.
    - You **do not** need to manually add auditing fields (like `IsDeleted`, `CreatedAt`, etc.). If your entity inherits from `BaseAuditableEntity` or `ISoftDeletable`, the framework handles these fields automatically.
-   - Any auditable field you add will be smartly filtered out of API Data Transfer Objects (DTOs) and CQRS Commands to keep your Swagger interface clean!
+   - Any auditable field you add will be smartly filtered out of API Data Transfer Objects (DTOs) and CQRS Commands to keep your OpenAPI / Scalar documentation clean!
 
 ## 📌 3. Scaffolding Options
 Before hitting "Run Scaffold", you can fine-tune exactly what the engine generates using the checkboxes:
@@ -27,14 +27,14 @@ Before hitting "Run Scaffold", you can fine-tune exactly what the engine generat
 - **Entity class:** Generates the Domain Entity file (`Domain/Entities/Entity.cs`).
 - **Domain errors:** Generates standard domain exceptions/errors.
 - **Repository interface:** Generates `IEntityRepository.cs` in the Application layer.
-- **CQRS - Create command:** Generates `CreateCommand`, `CreateCommandHandler`, and FluentValidation rules.
-- **CQRS - Update command:** Generates `UpdateCommand`, `UpdateCommandHandler`, and FluentValidation rules. **Note:** The `UpdateCommand` binds beautifully to DTOs in the controller to avoid leaking the `Id` property into the JSON body!
+- **CQRS - Create command:** Generates `CreateCommand`, `CreateCommandHandler` (using `IUnitOfWork`), and FluentValidation rules.
+- **CQRS - Update command:** Generates `UpdateCommand`, `UpdateCommandHandler` (using `IUnitOfWork`), and FluentValidation rules. **Note:** The `UpdateCommand` binds cleanly to DTOs in the controller to avoid leaking the `Id` property into the JSON body!
 - **CQRS - Delete command:** Generates `DeleteCommand` and `DeleteCommandHandler` (supports Soft Delete if your entity implements `ISoftDeletable`).
-- **CQRS - Get by id query:** Generates the query to fetch a single record.
-- **CQRS - Get all query:** Generates a paginated query to list all records.
+- **CQRS - Get by id query:** Generates a read-only query (`IApplicationDbContext` + `AsNoTracking()`) to fetch a single record.
+- **CQRS - Get all query:** Generates a read-only paginated query (`IApplicationDbContext` + `AsNoTracking()`) to list records.
 - **EF Core config:** Generates `IEntityTypeConfiguration` for the entity in the Persistence layer.
-- **Repository class:** Generates the concrete repository implementation.
-- **REST controller:** Generates an `[ApiController]` with endpoints pointing perfectly to the MediatR commands/queries.
+- **Repository class:** Generates the concrete repository implementation and auto-registers `IEntityRepository` in `Persistence/DependencyInjection.cs`.
+- **REST controller:** Generates an `[ApiController]` with PBAC permissions (`[HasPermission]`) pointing to Source-Generated `Mediator` (`ISender`) commands/queries.
 
 **Crucial Option: "Overwrite existing files"**
 Check this box if you are regenerating an entity (for example, if you added a new property to `Supplier`). If unchecked, existing files will be skipped.
@@ -43,7 +43,7 @@ Check this box if you are regenerating an entity (for example, if you added a ne
 Once your entity is defined and options are checked:
 1. Click the **Run Scaffold** button.
 2. The engine will instantly render the code using Scriban templates and write them to your target project directory.
-3. If the **"Auto-inject DbSet in DbContext"** option is enabled, ArchStudio will use Roslyn Syntax Trees to safely and automatically insert `public DbSet<Entity> Entities => Set<Entity>();` directly into your existing `ApplicationDbContext.cs`!
+3. If the **"Auto-inject DbSet in DbContext"** option is enabled, ArchStudio will safely wire `DbSet<Entity>` into `IApplicationDbContext.cs` & `ApplicationDbContext.cs`, add the repository property to `IUnitOfWork.cs` & `UnitOfWork.cs`, register `IEntityRepository` in `Persistence/DependencyInjection.cs`, and register entity PBAC permissions!
 
 ## 📌 5. Customizing Templates
 ArchStudio is powered by **Scriban** templates. You have complete control over the generated code!
