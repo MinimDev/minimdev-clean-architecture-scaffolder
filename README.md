@@ -5,29 +5,29 @@
 ![Clean Architecture](https://img.shields.io/badge/Architecture-Clean-brightgreen)
 ![CQRS](https://img.shields.io/badge/Pattern-CQRS-blue)
 
-**MinimDev Clean Architecture Scaffolder (ArchStudio)** is a powerful, desktop-based GUI tool built with MAUI Blazor Hybrid. It is designed to automatically generate boilerplate code for .NET 10 Web APIs adhering to **Clean Architecture**, **CQRS (Command Query Responsibility Segregation)**, and the **Mediator pattern**.
+**MinimDev Clean Architecture Scaffolder (ArchStudio)** is a desktop-based GUI tool built with .NET 10 MAUI Blazor Hybrid. It automatically generates full-stack enterprise boilerplate compatible with **[`Minimdev.CleanArchitecture.Template` v1.10.0+](https://www.nuget.org/packages/Minimdev.CleanArchitecture.Template)** — adhering to **Clean Architecture**, **CQRS**, **compile-time Source-Generated `Mediator` (MIT)**, **PBAC security**, and **MudBlazor WebUI**.
 
-This tool dramatically reduces development time by scaffolding Domain Entities, MediatR Commands/Queries, Repositories, Entity Framework Core Configurations, and REST API Controllers in seconds!
+This tool scaffolds Domain Entities, CQRS Commands/Queries, FluentValidation validators, Repositories, EF Core Configurations, REST API Controllers, PBAC Permissions, and MudBlazor CRUD Pages/Dialogs in seconds.
 
 ## 🚀 Features
 
-- **Visual Entity Builder:** Easily define your entities and their properties via a beautiful, interactive desktop UI.
-- **Full CQRS Generation:** Automatically generates:
-  - `CreateCommand`, `UpdateCommand`, `DeleteCommand`
-  - `GetByIdQuery`, `GetAllQuery`
-  - Validation using FluentValidation
-- **Clean Architecture Compliant:** Separates your code into Domain, Application, Infrastructure, and Presentation layers.
-- **Auditing Support:** Automatically filters out auditable properties (like `IsDeleted`, `CreatedAt`) from DTOs and update commands to ensure clean API contracts.
-- **Smart REST Controllers:** Generates `[ApiController]` controllers with integrated DTO mappings, avoiding Swagger bloat.
-- **Scriban Templates:** Fully customizable code generation templates using the Scriban engine.
-- **Automatic EF Core Integration:** Seamlessly injects new `DbSet` properties into your `ApplicationDbContext` via Roslyn syntax tree parsing.
+- **Visual Entity Builder:** Define entities, relationships, and properties via an interactive desktop UI (or import existing C# entities).
+- **Strict v1.10.0 CQRS Data Access Compliance:**
+  - **Commands (`Create`, `Update`, `Delete`):** Mutate exclusively via `IUnitOfWork` and `IRepository<T>`, catching only `DomainException` while letting unhandled errors flow to `ExceptionHandlingMiddleware` (`traceId`).
+  - **Queries (`GetById`, `GetAll`):** Read via read-only `IApplicationDbContext` with `AsNoTracking()` and Mapster DTO projections (passes `DataAccessConventionTests` out of the box).
+- **End-to-End Wiring via Roslyn:**
+  - Injects `DbSet<T>` into `IApplicationDbContext` and `ApplicationDbContext` (+ global soft-delete query filters).
+  - Auto-registers custom `I{Entity}Repository` implementations in `Persistence/DependencyInjection.cs`.
+  - Injects granular PBAC constants (`Permissions.{Entity}.*`) into both `Application` and `WebUI`, registers typed HTTP clients, and adds MudBlazor navigation links.
+- **Full MudBlazor Frontend Generation:** Generates list pages, create/edit/detail dialogs, and typed API client services.
+- **Customizable Scriban Templates:** All `.sbn` templates under `Templates/` can be tailored to your team's conventions.
 
 ## 🛠️ Technologies Used
 
-- **UI Framework:** .NET MAUI Blazor Hybrid
+- **UI Framework:** .NET 10 MAUI Blazor Hybrid (Windows `win-x64` unpackaged desktop)
 - **Template Engine:** Scriban
-- **Syntax Parsing:** Roslyn (Microsoft.CodeAnalysis.CSharp)
-- **Target Architecture:** Clean Architecture, CQRS, MediatR, EF Core
+- **Syntax Parsing & Code Injection:** Roslyn (`Microsoft.CodeAnalysis.CSharp`)
+- **Target Architecture:** Clean Architecture v1.10.0, CQRS, Source-Generated `Mediator`, EF Core 10, PBAC, MudBlazor
 
 ## ⚠️ Prerequisites
 
