@@ -48,27 +48,34 @@ Once your entity is defined and options are checked:
 2. The engine will instantly render the code using Scriban templates and write them to your target project directory.
 3. If the **"Auto-inject DbSet in DbContext"** option is enabled, ArchStudio will safely wire `DbSet<Entity>` into `IApplicationDbContext.cs` & `ApplicationDbContext.cs`, add the repository property to `IUnitOfWork.cs` & `UnitOfWork.cs`, register `IEntityRepository` in `Persistence/DependencyInjection.cs`, and register entity PBAC permissions!
 
-## 📌 5. Creating & Applying Database Migrations
-After scaffolding a new entity (or creating a new solution via **✨ New Solution**), generate and apply EF Core migrations so your database schema matches your C# entities.
+## 📌 5. Initializing & Applying Database Migrations
+After creating a new solution via **✨ New Solution** or scaffolding a new entity, initialize and apply EF Core migrations for **both** `DbContext`s before running the application.
 
 > **Two `DbContext` Architecture:**  
-> Target solutions separate business entities (`ApplicationDbContext` in `Infrastructure.Persistence`) from authentication/PBAC tables (`IdentityDbContext` in `Infrastructure.Identity`). In `Development`, `Database:AutoMigrate` (`appsettings.Development.json`) is set to `true`, so pressing **F5** / `dotnet run` automatically applies compiled migrations on both databases!
+> Target solutions separate business entities (`ApplicationDbContext` in `Infrastructure.Persistence`) from authentication/PBAC tables (`IdentityDbContext` in `Infrastructure.Identity`). Both databases must be migrated before launching `WebAPI` so `IdentityDatabaseSeeder` finds `AspNetRoles` on startup.
 
 ### Option A: Using `.NET CLI` (from Target Solution Root)
 ```bash
-# 1. Generate a new migration after scaffolding an entity (e.g. Supplier)
-dotnet ef migrations add AddSupplierEntity \
+# 1. Initialize / add migration for ApplicationDbContext
+#    (Use 'InitApplicationDbContext' on first setup for blank-slate/PostgreSQL/SQLite, or 'Add<Entity>Entity' after scaffolding)
+dotnet ef migrations add InitApplicationDbContext \
   --project "src/Infrastructure/YourApp.Infrastructure.Persistence" \
   --startup-project "src/Presentation/YourApp.WebAPI" \
   --context ApplicationDbContext
 
-# 2. Apply migrations to Application Database
+# 2. Initialize migration for IdentityDbContext (required on first setup when using PostgreSQL or SQLite)
+dotnet ef migrations add InitIdentity \
+  --project "src/Infrastructure/YourApp.Infrastructure.Identity" \
+  --startup-project "src/Presentation/YourApp.WebAPI" \
+  --context IdentityDbContext
+
+# 3. Apply migrations to Application Database
 dotnet ef database update \
   --project "src/Infrastructure/YourApp.Infrastructure.Persistence" \
   --startup-project "src/Presentation/YourApp.WebAPI" \
   --context ApplicationDbContext
 
-# 3. Apply migrations to Identity Database (first-time setup; for PostgreSQL/SQLite, run 'migrations add InitialIdentity' first)
+# 4. Apply migrations to Identity Database
 dotnet ef database update \
   --project "src/Infrastructure/YourApp.Infrastructure.Identity" \
   --startup-project "src/Presentation/YourApp.WebAPI" \
@@ -79,16 +86,14 @@ dotnet ef database update \
 Ensure `YourApp.WebAPI` is set as the **Startup Project**, then open **Package Manager Console**:
 ```powershell
 # 1. Set PMC "Default project" dropdown to: src\Infrastructure\YourApp.Infrastructure.Persistence
-Add-Migration AddSupplierEntity -Context ApplicationDbContext
+Add-Migration InitApplicationDbContext -Context ApplicationDbContext
 Update-Database -Context ApplicationDbContext
 
-# 2. (First-time setup) Set PMC "Default project" dropdown to: src\Infrastructure\YourApp.Infrastructure.Identity
-#    (If using PostgreSQL or SQLite, run: Add-Migration InitialIdentity -Context IdentityDbContext first)
+# 2. Set PMC "Default project" dropdown to: src\Infrastructure\YourApp.Infrastructure.Identity
+#    (Run Add-Migration InitIdentity first when using PostgreSQL or SQLite)
+Add-Migration InitIdentity -Context IdentityDbContext
 Update-Database -Context IdentityDbContext
 ```
-
-> **Tip for Blank-Slate (`--include-sample false`), PostgreSQL, or SQLite Projects:**  
-> If you launched the app in `Development` *before* creating your first migration, `EnsureCreatedAsync()` created a temporary dev database without `__EFMigrationsHistory`. Generate your `InitialCreate` migration first, or drop the temporary local dev DB once (`dotnet ef database drop --context ApplicationDbContext -f`) before running `Update-Database`.
 
 ## 📌 6. Customizing Templates
 ArchStudio is powered by **Scriban** templates. You have complete control over the generated code!
