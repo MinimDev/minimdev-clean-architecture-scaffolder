@@ -3,7 +3,7 @@
     <PropertyGroup>
         <!-- Windows-only: MAUI Blazor Hybrid Desktop App -->
         <TargetFramework>net10.0-windows10.0.19041.0</TargetFramework>
-        <MauiVersion Condition="'$(MauiVersion)' == ''">10.0.20</MauiVersion>
+        <MauiVersion Condition="'$(MauiVersion)' == ''">10.0.130</MauiVersion>
 
         <OutputType>Exe</OutputType>
         <RootNamespace>ArchStudio</RootNamespace>
@@ -22,7 +22,8 @@
         <ApplicationDisplayVersion>1.0</ApplicationDisplayVersion>
         <ApplicationVersion>1</ApplicationVersion>
         <WindowsPackageType>None</WindowsPackageType>
-        <WindowsAppSdkBootstrapInitialize>true</WindowsAppSdkBootstrapInitialize>
+        <WindowsAppSDKSelfContained>true</WindowsAppSDKSelfContained>
+        <WindowsAppSdkBootstrapInitialize>false</WindowsAppSdkBootstrapInitialize>
         <DefineConstants>$(DefineConstants);DISABLE_XAML_GENERATED_MAIN</DefineConstants>
         <ApplicationManifest>Platforms\Windows\app.manifest</ApplicationManifest>
         <RuntimeIdentifier>win-x64</RuntimeIdentifier>
@@ -68,7 +69,8 @@
         <PackageReference Include="Microsoft.CodeAnalysis.CSharp" Version="5.3.0" />
         <PackageReference Include="Microsoft.Maui.Controls" Version="$(MauiVersion)" />
         <PackageReference Include="Microsoft.AspNetCore.Components.WebView.Maui" Version="$(MauiVersion)" />
-        <PackageReference Include="Microsoft.Extensions.Logging.Debug" Version="10.0.0" />
+        <PackageReference Include="Microsoft.Extensions.Logging.Debug" Version="10.0.16" />
+        <PackageReference Include="Microsoft.Extensions.Validation" Version="10.0.16" />
 
         <!-- Template Engine -->
         <PackageReference Include="Scriban" Version="7.5.3" />
