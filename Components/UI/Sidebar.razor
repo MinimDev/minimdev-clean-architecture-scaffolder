@@ -8,7 +8,14 @@
 
 <nav class="sidebar">
     <!-- Workspace -->
-    <div class="sidebar-section">Workspace</div>
+    <div style="display:flex; justify-content:space-between; align-items:center; padding-right:10px;">
+        <div class="sidebar-section">Workspace</div>
+        <button @onclick="() => _showNewSolutionModal = true"
+                title="Scaffold a brand new Clean Architecture solution using 'dotnet new cleanarch'"
+                style="background:var(--accent-glow); border:1px solid var(--border); color:var(--accent-bright); border-radius:6px; padding:2px 8px; font-size:10px; font-weight:700; cursor:pointer;">
+            ✨ New Solution
+        </button>
+    </div>
     <div class="workspace-box" @onclick="PickWorkspaceAsync" title="Click to select project folder">
         @if (string.IsNullOrEmpty(State.WorkspacePath))
         {
@@ -89,8 +96,13 @@
     </button>
 </nav>
 
+<NewSolutionModal IsOpen="@_showNewSolutionModal"
+                  OnClose="() => _showNewSolutionModal = false"
+                  OnSolutionCreated="HandleNewSolutionCreatedAsync" />
+
 @code {
     private bool _isScanning = false;
+    private bool _showNewSolutionModal = false;
     private string _searchQuery = string.Empty;
 
     private IEnumerable<EntityModel> FilteredEntities =>
@@ -166,6 +178,12 @@
             _isScanning = false;
             StateHasChanged();
         }
+    }
+
+    private async Task HandleNewSolutionCreatedAsync(string newSolutionPath)
+    {
+        _showNewSolutionModal = false;
+        await LoadWorkspaceAsync(newSolutionPath);
     }
 
     public void Dispose()

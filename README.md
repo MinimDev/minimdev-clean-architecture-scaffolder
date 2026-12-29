@@ -5,12 +5,14 @@
 ![Clean Architecture](https://img.shields.io/badge/Architecture-Clean-brightgreen)
 ![CQRS](https://img.shields.io/badge/Pattern-CQRS-blue)
 
-**MinimDev Clean Architecture Scaffolder (ArchStudio)** is a desktop-based GUI tool built with .NET 10 MAUI Blazor Hybrid. It automatically generates full-stack enterprise boilerplate compatible with **[`Minimdev.CleanArchitecture.Template` v1.10.0+](https://www.nuget.org/packages/Minimdev.CleanArchitecture.Template)** — adhering to **Clean Architecture**, **CQRS**, **compile-time Source-Generated `Mediator` (MIT)**, **PBAC security**, and **MudBlazor WebUI**.
+**MinimDev Clean Architecture Scaffolder (ArchStudio)** is a desktop-based GUI tool built with .NET 10 MAUI Blazor Hybrid. It automatically creates new modular solutions and generates full-stack enterprise boilerplate compatible with **[`Minimdev.CleanArchitecture.Template` v1.11.0+](https://www.nuget.org/packages/Minimdev.CleanArchitecture.Template)** — adhering to **Clean Architecture**, **CQRS**, **compile-time Source-Generated `Mediator` (MIT)**, **PBAC security**, and **MudBlazor WebUI**.
 
 This tool scaffolds Domain Entities, CQRS Commands/Queries, FluentValidation validators, Repositories, EF Core Configurations, REST API Controllers, PBAC Permissions, and MudBlazor CRUD Pages/Dialogs in seconds.
 
 ## 🚀 Features
 
+- **✨ New Solution Wizard (`v1.11.0+`):** Create brand-new Clean Architecture solutions right from the sidebar — choose **SQL Server**, **PostgreSQL**, or **SQLite**, toggle optional modules (**Blazor WebUI**, **Sample Product**, **MassTransit Messaging**, **Hangfire Jobs**, **OpenTelemetry**, **Docker**, **Tests**), preview the exact `dotnet new cleanarch` CLI command, and open the new workspace in one click.
+- **Modular Workspace Awareness:** Automatically detects API-only (`--use-webui false`) and blank-slate (`--include-sample false`) solutions, disabling frontend generation when `WebUI` is absent so no phantom folders or errors occur.
 - **Visual Entity Builder:** Define entities, relationships, and properties via an interactive desktop UI (or import existing C# entities).
 - **Strict v1.10.0 CQRS Data Access Compliance:**
   - **Commands (`Create`, `Update`, `Delete`):** Mutate exclusively via `IUnitOfWork` and `IRepository<T>`, catching only `DomainException` while letting unhandled errors flow to `ExceptionHandlingMiddleware` (`traceId`).

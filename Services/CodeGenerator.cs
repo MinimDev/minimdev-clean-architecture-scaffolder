@@ -22,7 +22,10 @@ public class CodeGenerator
         ScaffoldOptions options,
         bool overwriteExisting = false)
     {
-        var tasks = BuildTaskList(entity, rootNamespace, options);
+        bool hasWebUIProject = Directory.Exists(
+            Path.Combine(workspacePath, "src", "Presentation", $"{rootNamespace}.WebUI"));
+
+        var tasks = BuildTaskList(entity, rootNamespace, options, hasWebUIProject);
 
         foreach (var (templatePath, outputRelativePath) in tasks)
         {
@@ -93,18 +96,32 @@ public class CodeGenerator
 
         if (options.InjectWebUIDependencies)
         {
-            var webUiDiResult = await InjectWebUIDependencyAsync(workspacePath, rootNamespace, entity);
-            yield return new ScaffoldResult("WebUI/Program.cs (DI)", webUiDiResult.success, webUiDiResult.error);
+            if (!hasWebUIProject)
+            {
+                yield return new ScaffoldResult("WebUI/Program.cs (DI)", false, "WebUI project not present (skipped)");
+            }
+            else
+            {
+                var webUiDiResult = await InjectWebUIDependencyAsync(workspacePath, rootNamespace, entity);
+                yield return new ScaffoldResult("WebUI/Program.cs (DI)", webUiDiResult.success, webUiDiResult.error);
+            }
         }
 
         if (options.InjectNavMenu)
         {
-            var navResult = await InjectNavMenuAsync(workspacePath, rootNamespace, entity);
-            yield return new ScaffoldResult("NavMenu.razor", navResult.success, navResult.error);
+            if (!hasWebUIProject)
+            {
+                yield return new ScaffoldResult("NavMenu.razor", false, "WebUI project not present (skipped)");
+            }
+            else
+            {
+                var navResult = await InjectNavMenuAsync(workspacePath, rootNamespace, entity);
+                yield return new ScaffoldResult("NavMenu.razor", navResult.success, navResult.error);
+            }
         }
     }
 
-    private List<(string Template, string Output)> BuildTaskList(EntityModel e, string ns, ScaffoldOptions opts)
+    private List<(string Template, string Output)> BuildTaskList(EntityModel e, string ns, ScaffoldOptions opts, bool hasWebUIProject)
     {
         var list = new List<(string, string)>();
         var n = e.EntityName;
@@ -184,7 +201,7 @@ public class CodeGenerator
             list.Add(("WebAPI/Controller.sbn",
                 $"src/Presentation/{ns}.WebAPI/Controllers/{pl}Controller.cs"));
 
-        if (opts.GenerateWebUIModels)
+        if (hasWebUIProject && opts.GenerateWebUIModels)
         {
             list.Add(("WebUI/Dto.sbn",
                 $"src/Presentation/{ns}.WebUI/Services/Models/{n}Dto.cs"));
@@ -194,13 +211,13 @@ public class CodeGenerator
                 $"src/Presentation/{ns}.WebUI/Services/Models/Update{n}Dto.cs"));
         }
 
-        if (opts.GenerateWebUIClient)
+        if (hasWebUIProject && opts.GenerateWebUIClient)
         {
             list.Add(("WebUI/ClientService.sbn",
                 $"src/Presentation/{ns}.WebUI/Services/{pl}Client.cs"));
         }
 
-        if (opts.GenerateWebUIPages)
+        if (hasWebUIProject && opts.GenerateWebUIPages)
         {
             list.Add(("WebUI/PageList.sbn",
                 $"src/Presentation/{ns}.WebUI/Components/Pages/{pl}/{pl}.razor"));
@@ -438,6 +455,19 @@ public class CodeGenerator
         {
             int closingBrace = source.IndexOf('}', productsNav);
             if (closingBrace >= 0) insertPos = closingBrace + 1;
+        }
+
+        if (insertPos < 0)
+        {
+            int dashboardNav = source.IndexOf("Dashboard", StringComparison.Ordinal);
+            if (dashboardNav >= 0)
+            {
+                int closeMudNavLink = source.IndexOf("</MudNavLink>", dashboardNav, StringComparison.Ordinal);
+                if (closeMudNavLink >= 0)
+                {
+                    insertPos = closeMudNavLink + "</MudNavLink>".Length;
+                }
+            }
         }
 
         if (insertPos < 0)

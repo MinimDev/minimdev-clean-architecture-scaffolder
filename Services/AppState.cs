@@ -6,6 +6,7 @@ public class AppState
 {
     public string? WorkspacePath { get; private set; }
     public string? RootNamespace { get; private set; }
+    public bool HasWebUIProject { get; private set; } = true;
     public List<EntityModel> Entities { get; } = new();
     public EntityModel? ActiveEntity { get; private set; }
 
@@ -15,6 +16,8 @@ public class AppState
     {
         WorkspacePath = path;
         RootNamespace = rootNamespace;
+        var webUiDir = Path.Combine(path, "src", "Presentation", $"{rootNamespace}.WebUI");
+        HasWebUIProject = Directory.Exists(webUiDir);
         NotifyStateChanged();
     }
 

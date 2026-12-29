@@ -2,14 +2,17 @@
 
 Welcome to the **MinimDev Clean Architecture Scaffolder (ArchStudio)** user guide. This guide will walk you through the process of generating a fully functional CRUD API endpoint utilizing Clean Architecture principles.
 
-## 📌 1. Target Project Setup
-Before generating code, ArchStudio needs to know where to output the files. 
+## 📌 1. Target Project Setup (or Create New Solution)
+Before generating code, ArchStudio needs to know where to output the files:
 
-By default, ArchStudio expects a Clean Architecture solution structure containing the following projects:
+- **Create a New Modular Solution (`v1.11.0+`):** Click **✨ New Solution** in the top-left sidebar to launch the interactive solution wizard. Choose your **Database Provider** (`SQL Server`, `PostgreSQL`, or `SQLite`), toggle optional modules (`Blazor WebUI`, `Sample Product CRUD`, `MassTransit`, `Hangfire`, `OpenTelemetry`, `Docker`, `Tests`), and click **Create & Open Workspace**.
+- **Open an Existing Solution:** Click the **Workspace** card in the sidebar to browse to an existing Clean Architecture solution folder.
+
+By default, ArchStudio works with both full-stack and API-only (`--use-webui false`) Clean Architecture solutions containing:
 - `Domain` layer
 - `Application` layer
 - `Infrastructure.Persistence` layer
-- `WebAPI` layer
+- `WebAPI` layer (and optional `WebUI` layer)
 
 Make sure the path to your target `.NET` solution is accessible.
 

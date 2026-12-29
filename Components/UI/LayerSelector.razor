@@ -158,11 +158,11 @@
         </div>
 
         <!-- WebUI Accordion -->
-        <div class="layer-group" style="margin-top:4px">
+        <div class="layer-group" style="margin-top:4px; opacity:@(State.HasWebUIProject ? "1" : "0.55")">
             <div class="layer-group-header" @onclick="() => _expandWebUi = !_expandWebUi">
                 <div style="display:flex; align-items:center; gap:6px;">
                     <span class="accordion-arrow">@(_expandWebUi ? "▼" : "▶")</span>
-                    <span class="layer-group-title">🖥️ WebUI (MudBlazor)</span>
+                    <span class="layer-group-title">🖥️ WebUI @(State.HasWebUIProject ? "(MudBlazor)" : "(API-only)")</span>
                 </div>
                 <span class="layer-count-badge @(WebUiActiveCount > 0 ? "active" : "")">@WebUiActiveCount/5</span>
             </div>
@@ -337,8 +337,36 @@
     private int PostScaffoldActiveCount => (_overwriteExisting ? 1 : 0) + (_opts.InjectDbContext ? 1 : 0);
     private int TotalActiveCount => DomainActiveCount + AppActiveCount + PersistenceActiveCount + WebApiActiveCount + WebUiActiveCount;
 
+    private string? _lastCheckedWorkspace;
+
     protected override void OnInitialized()
-        => State.OnStateChanged += StateHasChanged;
+    {
+        State.OnStateChanged += HandleWorkspaceStateChanged;
+        SyncWebUiAvailability();
+    }
+
+    private void HandleWorkspaceStateChanged()
+    {
+        SyncWebUiAvailability();
+        StateHasChanged();
+    }
+
+    private void SyncWebUiAvailability()
+    {
+        if (State.WorkspacePath == _lastCheckedWorkspace)
+            return;
+
+        _lastCheckedWorkspace = State.WorkspacePath;
+        if (!State.HasWebUIProject)
+        {
+            _opts.GenerateWebUIClient = false;
+            _opts.GenerateWebUIModels = false;
+            _opts.GenerateWebUIPages = false;
+            _opts.InjectWebUIDependencies = false;
+            _opts.InjectNavMenu = false;
+            _expandWebUi = false;
+        }
+    }
 
     private void SelectFullStack()
     {
@@ -456,5 +484,5 @@
     private record LogEntry(string Icon, string Message, string CssClass);
 
     public void Dispose()
-        => State.OnStateChanged -= StateHasChanged;
+        => State.OnStateChanged -= HandleWorkspaceStateChanged;
 }

@@ -1,0 +1,224 @@
+@using System.Diagnostics
+@using ArchStudio.Services
+@inject WindowsFolderPicker FolderPicker
+
+@if (IsOpen)
+{
+    <div class="modal-overlay">
+        <div class="modal-box" style="max-width:560px; width:94%;">
+            <div class="modal-header" style="display:flex; justify-content:space-between; align-items:center;">
+                <div>
+                    <span style="font-size:18px">🚀</span> Create New Solution (<code style="font-size:12px; color:var(--accent-cyan)">cleanarch v1.11+</code>)
+                </div>
+                <button @onclick="CloseAsync" disabled="@_isCreating"
+                        style="background:none; border:none; color:var(--text-muted); cursor:pointer; font-size:16px;">✕</button>
+            </div>
+
+            <div class="modal-body" style="max-height:70vh; overflow-y:auto;">
+                <div style="display:grid; grid-template-columns: 1fr 1fr; gap:10px; margin-bottom:12px;">
+                    <div class="form-group">
+                        <label class="form-label">Solution Name</label>
+                        <input class="form-input" placeholder="e.g. Acme.OrderService" @bind="_projectName" @bind:event="oninput" />
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label">Database Provider</label>
+                        <select class="form-input" @bind="_database">
+                            <option value="sqlserver">SQL Server (EF Core + Hangfire.SqlServer)</option>
+                            <option value="postgresql">PostgreSQL (Npgsql + Hangfire.PostgreSql)</option>
+                            <option value="sqlite">SQLite (Local File + Hangfire.InMemory)</option>
+                        </select>
+                    </div>
+                </div>
+
+                <div class="form-group" style="margin-bottom:12px;">
+                    <label class="form-label">Parent Output Folder</label>
+                    <div style="display:flex; gap:6px;">
+                        <input class="form-input" style="flex:1;" placeholder="Select parent directory..." @bind="_parentFolder" />
+                        <button class="preset-chip" style="padding:6px 12px;" @onclick="BrowseParentFolderAsync" type="button">📁 Browse</button>
+                    </div>
+                </div>
+
+                <div style="font-size:11px; font-weight:700; text-transform:uppercase; letter-spacing:.06em; color:var(--text-muted); margin-bottom:6px;">
+                    Modular Features
+                </div>
+
+                <div style="display:grid; grid-template-columns: 1fr 1fr; gap:6px 12px; background:var(--bg-surface); padding:10px 12px; border-radius:8px; border:1px solid var(--border); margin-bottom:12px;">
+                    <label style="display:flex; align-items:center; gap:7px; font-size:12px; cursor:pointer;">
+                        <input type="checkbox" @bind="_useWebUI" />
+                        <span>🖥️ Blazor + MudBlazor WebUI</span>
+                    </label>
+                    <label style="display:flex; align-items:center; gap:7px; font-size:12px; cursor:pointer;">
+                        <input type="checkbox" @bind="_includeSample" />
+                        <span>📦 Sample Product CRUD</span>
+                    </label>
+                    <label style="display:flex; align-items:center; gap:7px; font-size:12px; cursor:pointer;">
+                        <input type="checkbox" @bind="_useMessaging" />
+                        <span>📨 MassTransit Messaging</span>
+                    </label>
+                    <label style="display:flex; align-items:center; gap:7px; font-size:12px; cursor:pointer;">
+                        <input type="checkbox" @bind="_useHangfire" />
+                        <span>⏱️ Hangfire Background Jobs</span>
+                    </label>
+                    <label style="display:flex; align-items:center; gap:7px; font-size:12px; cursor:pointer;">
+                        <input type="checkbox" @bind="_useOpenTelemetry" />
+                        <span>🔭 OpenTelemetry OTLP</span>
+                    </label>
+                    <label style="display:flex; align-items:center; gap:7px; font-size:12px; cursor:pointer;">
+                        <input type="checkbox" @bind="_includeDocker" />
+                        <span>🐳 Docker & Compose</span>
+                    </label>
+                    <label style="display:flex; align-items:center; gap:7px; font-size:12px; cursor:pointer;">
+                        <input type="checkbox" @bind="_includeTests" />
+                        <span>🧪 Unit & Integration Tests</span>
+                    </label>
+                </div>
+
+                <div style="font-size:11px; font-weight:700; text-transform:uppercase; letter-spacing:.06em; color:var(--text-muted); margin-bottom:4px;">
+                    CLI Command Preview
+                </div>
+                <div style="background:#0d1117; border:1px solid var(--border); border-radius:6px; padding:8px 10px; font-family:var(--font-mono, monospace); font-size:11px; color:var(--accent-cyan); word-break:break-all; line-height:1.5;">
+                    @BuildCliPreview()
+                </div>
+
+                @if (!string.IsNullOrEmpty(_statusMessage))
+                {
+                    <div style="margin-top:10px; padding:8px 10px; border-radius:6px; font-size:12px; background:rgba(255,255,255,0.04); color:@(_isError ? "#f87171" : "var(--accent-bright)"); white-space:pre-wrap;">
+                        @_statusMessage
+                    </div>
+                }
+            </div>
+
+            <div class="modal-actions">
+                <button class="btn-cancel" @onclick="CloseAsync" disabled="@_isCreating">Cancel</button>
+                <button class="btn-confirm" @onclick="CreateSolutionAsync"
+                        disabled="@(_isCreating || string.IsNullOrWhiteSpace(_projectName) || string.IsNullOrWhiteSpace(_parentFolder))">
+                    @(_isCreating ? "⏳ Creating..." : "✨ Create & Open Workspace")
+                </button>
+            </div>
+        </div>
+    </div>
+}
+
+@code {
+    [Parameter] public bool IsOpen { get; set; }
+    [Parameter] public EventCallback OnClose { get; set; }
+    [Parameter] public EventCallback<string> OnSolutionCreated { get; set; }
+
+    private string _projectName = "MyCompany.CleanApp";
+    private string _parentFolder = string.Empty;
+    private string _database = "sqlserver";
+    private bool _useWebUI = true;
+    private bool _includeSample = false;
+    private bool _useMessaging = true;
+    private bool _useHangfire = true;
+    private bool _useOpenTelemetry = true;
+    private bool _includeDocker = true;
+    private bool _includeTests = true;
+
+    private bool _isCreating = false;
+    private string? _statusMessage;
+    private bool _isError = false;
+
+    private async Task BrowseParentFolderAsync()
+    {
+        var folder = await FolderPicker.PickFolderAsync();
+        if (!string.IsNullOrEmpty(folder))
+        {
+            _parentFolder = folder;
+        }
+    }
+
+    private string BuildCliPreview()
+    {
+        var name = string.IsNullOrWhiteSpace(_projectName) ? "MyProject" : _projectName.Trim();
+        var parts = new List<string> { $"dotnet new cleanarch -n \"{name}\"" };
+        if (_database != "sqlserver") parts.Add($"--database {_database}");
+        if (!_useWebUI) parts.Add("--use-webui false");
+        if (!_includeSample) parts.Add("--include-sample false");
+        if (!_useMessaging) parts.Add("--use-messaging false");
+        if (!_useHangfire) parts.Add("--use-hangfire false");
+        if (!_useOpenTelemetry) parts.Add("--use-otel false");
+        if (!_includeDocker) parts.Add("--include-docker false");
+        if (!_includeTests) parts.Add("--include-tests false");
+        return string.Join(" ", parts);
+    }
+
+    private async Task CreateSolutionAsync()
+    {
+        var name = _projectName.Trim();
+        var outputDir = Path.Combine(_parentFolder.Trim(), name);
+
+        if (Directory.Exists(outputDir) && Directory.EnumerateFileSystemEntries(outputDir).Any())
+        {
+            _isError = true;
+            _statusMessage = $"Target folder '{outputDir}' already exists and is not empty.";
+            return;
+        }
+
+        _isCreating = true;
+        _isError = false;
+        _statusMessage = "Running 'dotnet new cleanarch'...";
+        StateHasChanged();
+
+        try
+        {
+            var args = new List<string>
+            {
+                "new", "cleanarch",
+                "-n", name,
+                "-o", outputDir,
+                "--database", _database,
+                "--use-webui", _useWebUI ? "true" : "false",
+                "--include-sample", _includeSample ? "true" : "false",
+                "--use-messaging", _useMessaging ? "true" : "false",
+                "--use-hangfire", _useHangfire ? "true" : "false",
+                "--use-otel", _useOpenTelemetry ? "true" : "false",
+                "--include-docker", _includeDocker ? "true" : "false",
+                "--include-tests", _includeTests ? "true" : "false"
+            };
+
+            var psi = new ProcessStartInfo("dotnet")
+            {
+                RedirectStandardOutput = true,
+                RedirectStandardError = true,
+                UseShellExecute = false,
+                CreateNoWindow = true
+            };
+            foreach (var a in args) psi.ArgumentList.Add(a);
+
+            using var proc = Process.Start(psi)
+                ?? throw new InvalidOperationException("Failed to start 'dotnet' CLI process.");
+
+            var stdout = await proc.StandardOutput.ReadToEndAsync();
+            var stderr = await proc.StandardError.ReadToEndAsync();
+            await proc.WaitForExitAsync();
+
+            if (proc.ExitCode != 0)
+            {
+                _isError = true;
+                _statusMessage = $"dotnet new failed (exit {proc.ExitCode}). Make sure 'Minimdev.CleanArchitecture.Template' v1.11+ is installed (`dotnet new install Minimdev.CleanArchitecture.Template`).\n{stderr}\n{stdout}".Trim();
+                return;
+            }
+
+            _statusMessage = null;
+            await OnSolutionCreated.InvokeAsync(outputDir);
+        }
+        catch (Exception ex)
+        {
+            _isError = true;
+            _statusMessage = $"Error: {ex.Message}";
+        }
+        finally
+        {
+            _isCreating = false;
+            StateHasChanged();
+        }
+    }
+
+    private async Task CloseAsync()
+    {
+        if (_isCreating) return;
+        _statusMessage = null;
+        await OnClose.InvokeAsync();
+    }
+}
