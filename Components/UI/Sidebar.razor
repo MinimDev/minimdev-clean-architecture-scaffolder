@@ -3,6 +3,8 @@
 @inject AppState State
 @inject FileManager FileManager
 @inject WindowsFolderPicker FolderPicker
+@inject WindowsFilePicker FilePicker
+@inject SchemaStorageService SchemaStorage
 @inject EntityParserService EntityParser
 @implements IDisposable
 
@@ -90,6 +92,14 @@
     </div>
 
     <!-- Add Button -->
+    <div style="display:flex; gap:6px; padding:0 10px 6px;">
+        <button class="preset-chip" style="flex:1; font-size:10px; padding:4px 6px;" @onclick="ImportSchemaAsync" title="Import entities from .archstudio.json">
+            📥 Import JSON
+        </button>
+        <button class="preset-chip" style="flex:1; font-size:10px; padding:4px 6px;" @onclick="ExportSchemaAsync" disabled="@(!State.Entities.Any())" title="Export entities to .archstudio.json">
+            📤 Export JSON
+        </button>
+    </div>
     <button class="sidebar-add-btn" @onclick="State.AddEntity">
         <span style="font-size:16px;line-height:1">＋</span>
         <span>New Entity</span>
@@ -177,6 +187,42 @@
         {
             _isScanning = false;
             StateHasChanged();
+        }
+    }
+
+    private async Task ExportSchemaAsync()
+    {
+        if (!State.Entities.Any()) return;
+        var suggested = string.IsNullOrWhiteSpace(State.RootNamespace)
+            ? "entities.archstudio.json"
+            : $"{State.RootNamespace}.archstudio.json";
+        var path = await FilePicker.PickSaveJsonAsync(suggested);
+        if (string.IsNullOrEmpty(path)) return;
+        try
+        {
+            await SchemaStorage.ExportToFileAsync(path, State.RootNamespace, State.Entities);
+        }
+        catch (Exception ex)
+        {
+            Console.WriteLine($"Export schema error: {ex.Message}");
+        }
+    }
+
+    private async Task ImportSchemaAsync()
+    {
+        var path = await FilePicker.PickOpenJsonAsync();
+        if (string.IsNullOrEmpty(path)) return;
+        try
+        {
+            var doc = await SchemaStorage.ImportFromFileAsync(path);
+            if (doc.Entities.Count > 0)
+            {
+                State.LoadExistingEntities(doc.Entities);
+            }
+        }
+        catch (Exception ex)
+        {
+            Console.WriteLine($"Import schema error: {ex.Message}");
         }
     }
 

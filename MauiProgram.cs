@@ -19,6 +19,9 @@ public static class MauiProgram
 
         // ── App Services ──────────────────────────
         builder.Services.AddSingleton<WindowsFolderPicker>();
+        builder.Services.AddSingleton<WindowsFilePicker>();
+        builder.Services.AddSingleton<SchemaStorageService>();
+        builder.Services.AddSingleton<EfMigrationService>();
         builder.Services.AddSingleton<AppState>();
         builder.Services.AddSingleton<FileManager>();
         builder.Services.AddSingleton<TemplateEngine>();
