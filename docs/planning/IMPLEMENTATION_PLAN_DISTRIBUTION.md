@@ -20,5 +20,5 @@ NuGet.org pada dasarnya dibuat untuk **library & `.NET Tool`**, sedangkan **Arch
 1. **Fase 1 — Metadata & `.gitignore`:** Sinkronisasi versi `1.1.0`, license `MIT`, repository URL, serta ignore `publish/`, `Releases/`, `artifacts/`, `*.nupkg`.
 2. **Fase 2 — Velopack Installer & Auto-Update:** Tambah paket `Velopack`, hook `VelopackApp.Build().Run()` di `Platforms/Windows/Program.cs`, layanan `Services/AppUpdateService.cs`, dan tombol/banner update di `MainLayout.razor`.
 3. **Fase 3 — `.NET Global Tool` Launcher:** Proyek `tools/Minimdev.ArchStudio.Tool/` (`PackAsTool=true`, `ToolCommandName=archstudio`, `PackageId=Minimdev.ArchStudio`).
-4. **Fase 4 — CI/CD GitHub Actions:** `.github/workflows/release.yml` otomatis build installer + GitHub Release + `dotnet nuget push` saat tag `v*` di-push.
+4. **Fase 4 — CI/CD GitHub Actions:** `.github/workflows/release.yml` otomatis build installer + GitHub Release + `dotnet nuget push` via **NuGet Trusted Publishing (OIDC / `NuGet/login@v1`)** saat tag `v*` di-push (tanpa perlu secret `NUGET_API_KEY` jangka panjang).
 5. **Fase 5 — Dokumentasi:** Update `README.md` dengan 3 opsi instalasi, update, dan uninstall.
