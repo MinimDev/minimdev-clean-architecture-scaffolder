@@ -29,6 +29,20 @@
                         Workspace: <strong style="color:var(--accent-bright)">@State.RootNamespace</strong> ·
                         dotnet-ef: <span style="color:#4ade80">@(_status.DotnetEfVersion ?? "ready")</span>
                     </div>
+
+                    @if (_status.NeedsRestore)
+                    {
+                        <div style="display:flex; justify-content:space-between; align-items:center; gap:10px; padding:10px 12px; border-radius:8px; background:rgba(251,191,36,0.12); border:1px solid #f59e0b; color:#fde68a; font-size:12px; margin-bottom:12px;">
+                            <div>
+                                <strong>NuGet assets not found (<code>NETSDK1004</code>).</strong>
+                                Run <code>dotnet restore</code> first (auto-runs before migrate/update).
+                            </div>
+                            <button class="preset-chip" style="padding:5px 12px; font-size:11px; border-color:#f59e0b; color:#fde68a; white-space:nowrap;"
+                                    @onclick="RunRestoreAsync" disabled="@_isRunning">
+                                🔄 Restore
+                            </button>
+                        </div>
+                    }
                 }
 
                 <!-- Context Tabs -->
@@ -159,10 +173,52 @@
         return !string.IsNullOrWhiteSpace(active) ? $"Add{active}Entity" : "UpdateApplicationSchema";
     }
 
+    private async Task<bool> EnsureRestoredAsync()
+    {
+        if (string.IsNullOrEmpty(State.WorkspacePath) || _status?.NeedsRestore != true)
+            return true;
+
+        _logs.Add("▶ Running: dotnet restore");
+        StateHasChanged();
+
+        var restoreResult = await EfService.RestoreAsync(State.WorkspacePath, AppendLog);
+        if (!restoreResult.Success)
+        {
+            _logs.Add($"❌ dotnet restore failed (exit code {restoreResult.ExitCode}).");
+            return false;
+        }
+
+        _logs.Add("✅ NuGet restore completed.");
+        await RefreshStatusAsync();
+        return true;
+    }
+
+    private async Task RunRestoreAsync()
+    {
+        if (string.IsNullOrEmpty(State.WorkspacePath)) return;
+        _isRunning = true;
+        _logs.Add("▶ Running: dotnet restore");
+        StateHasChanged();
+
+        var result = await EfService.RestoreAsync(State.WorkspacePath, AppendLog);
+        _logs.Add(result.Success ? "✅ NuGet restore completed." : $"❌ dotnet restore failed (exit code {result.ExitCode}).");
+        _isRunning = false;
+        await RefreshStatusAsync();
+    }
+
     private async Task RunAddMigrationAsync()
     {
         if (string.IsNullOrEmpty(State.WorkspacePath) || string.IsNullOrEmpty(State.RootNamespace)) return;
         _isRunning = true;
+        StateHasChanged();
+
+        if (!await EnsureRestoredAsync())
+        {
+            _isRunning = false;
+            StateHasChanged();
+            return;
+        }
+
         _logs.Add($"▶ Running: {EfService.BuildCliPreview(State.RootNamespace, _activeContext, "add", _migrationName)}");
         StateHasChanged();
 
@@ -178,6 +234,15 @@
     {
         if (string.IsNullOrEmpty(State.WorkspacePath) || string.IsNullOrEmpty(State.RootNamespace)) return;
         _isRunning = true;
+        StateHasChanged();
+
+        if (!await EnsureRestoredAsync())
+        {
+            _isRunning = false;
+            StateHasChanged();
+            return;
+        }
+
         _logs.Add($"▶ Running: {EfService.BuildCliPreview(State.RootNamespace, contextName, "update")}");
         StateHasChanged();
 

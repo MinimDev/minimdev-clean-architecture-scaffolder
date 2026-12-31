@@ -9,6 +9,7 @@ public record EfWorkspaceStatus(
     bool HasPersistenceProject,
     bool HasIdentityProject,
     bool HasWebApiProject,
+    bool NeedsRestore,
     List<string> ApplicationMigrations,
     List<string> IdentityMigrations);
 
@@ -23,11 +24,11 @@ public class EfMigrationService
 
     public string GetProjectRelativePath(string rootNamespace, string contextName)
         => contextName == "IdentityDbContext"
-            ? $"src/Infrastructure/{rootNamespace}.Infrastructure.Identity"
-            : $"src/Infrastructure/{rootNamespace}.Infrastructure.Persistence";
+            ? Path.Combine("src", "Infrastructure", $"{rootNamespace}.Infrastructure.Identity")
+            : Path.Combine("src", "Infrastructure", $"{rootNamespace}.Infrastructure.Persistence");
 
     public string GetStartupRelativePath(string rootNamespace)
-        => $"src/Presentation/{rootNamespace}.WebAPI";
+        => Path.Combine("src", "Presentation", $"{rootNamespace}.WebAPI");
 
     public async Task<EfWorkspaceStatus> InspectWorkspaceAsync(string workspacePath, string rootNamespace)
     {
@@ -37,15 +38,28 @@ public class EfMigrationService
         var identityDir = Path.Combine(workspacePath, "src", "Infrastructure", $"{rootNamespace}.Infrastructure.Identity");
         var webApiDir = Path.Combine(workspacePath, "src", "Presentation", $"{rootNamespace}.WebAPI");
 
+        var hasPersistence = Directory.Exists(persistenceDir);
+        var hasIdentity = Directory.Exists(identityDir);
+        var hasWebApi = Directory.Exists(webApiDir);
+
+        var needsRestore =
+            (hasPersistence && !File.Exists(Path.Combine(persistenceDir, "obj", "project.assets.json"))) ||
+            (hasIdentity && !File.Exists(Path.Combine(identityDir, "obj", "project.assets.json"))) ||
+            (hasWebApi && !File.Exists(Path.Combine(webApiDir, "obj", "project.assets.json")));
+
         return new EfWorkspaceStatus(
             IsDotnetEfInstalled: efInstalled,
             DotnetEfVersion: efVersion,
-            HasPersistenceProject: Directory.Exists(persistenceDir),
-            HasIdentityProject: Directory.Exists(identityDir),
-            HasWebApiProject: Directory.Exists(webApiDir),
+            HasPersistenceProject: hasPersistence,
+            HasIdentityProject: hasIdentity,
+            HasWebApiProject: hasWebApi,
+            NeedsRestore: needsRestore,
             ApplicationMigrations: GetMigrationFiles(persistenceDir),
             IdentityMigrations: GetMigrationFiles(identityDir));
     }
+
+    public Task<EfCommandResult> RestoreAsync(string workspacePath, Action<string>? onOutput = null)
+        => RunDotnetAsync(workspacePath, ["restore"], onOutput);
 
     public Task<EfCommandResult> AddMigrationAsync(
         string workspacePath,
