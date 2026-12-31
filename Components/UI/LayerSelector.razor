@@ -4,6 +4,7 @@
 @inject CodeGenerator Generator
 @inject FileManager FileManager
 @inject SolutionBuildService BuildService
+@inject OutputBusService OutputBus
 @inject IJSRuntime JS
 @implements IDisposable
 
@@ -319,44 +320,7 @@
         </div>
     }
 
-    <!-- Terminal Log -->
-    <div style="padding:6px 14px;border-top:1px solid var(--border);flex-shrink:0;display:flex;align-items:center;justify-content:space-between">
-        <div style="display:flex; align-items:center; gap:6px; cursor:pointer;" @onclick="() => _isTerminalExpanded = !_isTerminalExpanded">
-            <span style="font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:.08em;color:var(--text-muted)">
-                Terminal Log (@_logs.Count)
-            </span>
-            <span style="font-size:9px; color:var(--text-muted);">@(_isTerminalExpanded ? "▼" : "▲")</span>
-        </div>
-        @if (_logs.Any())
-        {
-            <button @onclick="() => _logs.Clear()"
-                    style="background:none;border:none;color:var(--text-muted);cursor:pointer;font-size:10px;font-family:var(--font-ui)">
-                clear
-            </button>
-        }
-    </div>
-
-    @if (_isTerminalExpanded)
-    {
-        <div class="terminal-wrap">
-            <div class="terminal-body">
-                @if (!_logs.Any())
-                {
-                    <div class="log-line log-info">
-                        <span class="log-icon">📋</span>
-                        <span class="log-path">Ready. Configure entity and layers, then click Scaffold.</span>
-                    </div>
-                }
-                @foreach (var log in _logs)
-                {
-                    <div class="log-line @log.CssClass">
-                        <span class="log-icon">@log.Icon</span>
-                        <span class="log-path">@log.Message</span>
-                    </div>
-                }
-            </div>
-        </div>
-    }
+    <!-- Logs now live in full-width BottomDrawer -->
 </div>
 
 <!-- Scaffold Preview & Confirmation Modal -->
@@ -383,7 +347,6 @@
     private bool _copiedErrors = false;
     private List<ScaffoldPreviewItem> _previewItems = new();
     private List<string> _lastErrors = new();
-    private List<LogEntry> _logs = new();
 
     private bool _expandDomain = true;
     private bool _expandApp = true;
@@ -392,7 +355,6 @@
     private bool _expandWebUi = true;
     private bool _expandTests = true;
     private bool _expandPostScaffold = false;
-    private bool _isTerminalExpanded = true;
 
     private int DomainActiveCount => (_opts.GenerateDomainEntity ? 1 : 0) + (_opts.GenerateDomainErrors ? 1 : 0);
     private int AppActiveCount => (_opts.GenerateDomainRepository ? 1 : 0) +
@@ -543,10 +505,10 @@
         if (State.ActiveEntity is null || string.IsNullOrEmpty(State.WorkspacePath)) return;
 
         _isRunning = true;
-        _isTerminalExpanded = true;
         _lastErrors.Clear();
         _copiedErrors = false;
-        _logs.Add(new("▶", $"Scaffolding '{State.ActiveEntity.EntityName}'...", "log-info"));
+        OutputBus.SetActiveChannel(OutputChannel.Output, true);
+        OutputBus.Log(OutputChannel.Output, $"▶ Scaffolding '{State.ActiveEntity.EntityName}'...", OutputLevel.Info);
         StateHasChanged();
 
         await foreach (var result in Generator.ScaffoldAsync(
@@ -558,23 +520,23 @@
             State.Enums))
         {
             if (result.Success)
-                _logs.Add(new("✓", result.RelativePath, "log-success"));
+                OutputBus.Log(OutputChannel.Output, $"✓ {result.RelativePath}", OutputLevel.Success, result.RelativePath);
             else if (result.Error?.Contains("skipped") == true)
-                _logs.Add(new("⚠", $"{result.RelativePath} — {result.Error}", "log-skip"));
+                OutputBus.Log(OutputChannel.Output, $"⚠ {result.RelativePath} — {result.Error}", OutputLevel.Warning, result.RelativePath);
             else
             {
                 var errMsg = $"{result.RelativePath} — {result.Error}";
                 _lastErrors.Add(errMsg);
-                _logs.Add(new("✗", errMsg, "log-error"));
+                OutputBus.Log(OutputChannel.Output, $"✗ {errMsg}", OutputLevel.Error, result.RelativePath);
             }
 
             StateHasChanged();
-            await Task.Delay(30); // smooth streaming effect
+            await Task.Delay(20);
         }
 
-        _logs.Add(new(_lastErrors.Count == 0 ? "✅" : "⚠",
-            _lastErrors.Count == 0 ? "Done!" : $"Done with {_lastErrors.Count} error(s).",
-            _lastErrors.Count == 0 ? "log-success" : "log-error"));
+        OutputBus.Log(OutputChannel.Output,
+            _lastErrors.Count == 0 ? "✅ Scaffold complete." : $"⚠ Done with {_lastErrors.Count} error(s).",
+            _lastErrors.Count == 0 ? OutputLevel.Success : OutputLevel.Error);
         _isRunning = false;
         StateHasChanged();
 
@@ -589,30 +551,26 @@
         if (string.IsNullOrEmpty(State.WorkspacePath) || _isBuilding) return;
 
         _isBuilding = true;
-        _isTerminalExpanded = true;
         _copiedErrors = false;
-        _logs.Add(new("🔨", "Running dotnet build verification...", "log-info"));
+        OutputBus.Clear(OutputChannel.Build);
+        OutputBus.SetActiveChannel(OutputChannel.Build, true);
+        OutputBus.Log(OutputChannel.Build, "🔨 Running dotnet build verification...", OutputLevel.Info);
         StateHasChanged();
 
         var result = await BuildService.BuildWorkspaceAsync(State.WorkspacePath, line =>
         {
-            _ = InvokeAsync(() =>
-            {
-                if (string.IsNullOrWhiteSpace(line)) return;
-                var css = line.Contains(": error ", StringComparison.OrdinalIgnoreCase)
-                    ? "log-error"
-                    : line.Contains(": warning ", StringComparison.OrdinalIgnoreCase)
-                        ? "log-skip"
-                        : "log-info";
-                var icon = css == "log-error" ? "✗" : css == "log-skip" ? "⚠" : "•";
-                _logs.Add(new(icon, line.Trim(), css));
-                StateHasChanged();
-            });
+            if (string.IsNullOrWhiteSpace(line)) return;
+            var level = line.Contains(": error ", StringComparison.OrdinalIgnoreCase)
+                ? OutputLevel.Error
+                : line.Contains(": warning ", StringComparison.OrdinalIgnoreCase)
+                    ? OutputLevel.Warning
+                    : OutputLevel.Info;
+            OutputBus.Log(OutputChannel.Build, line.Trim(), level);
         });
 
         if (result.Success)
         {
-            _logs.Add(new("✅", $"Build succeeded ({result.WarningCount} warning(s), 0 error(s)).", "log-success"));
+            OutputBus.Log(OutputChannel.Build, $"✅ Build succeeded ({result.WarningCount} warning(s), 0 error(s)).", OutputLevel.Success);
         }
         else
         {
@@ -621,7 +579,7 @@
                 if (!_lastErrors.Contains(err))
                     _lastErrors.Add(err);
             }
-            _logs.Add(new("❌", $"Build failed ({result.ErrorCount} error(s), {result.WarningCount} warning(s)).", "log-error"));
+            OutputBus.Log(OutputChannel.Build, $"❌ Build failed ({result.ErrorCount} error(s), {result.WarningCount} warning(s)).", OutputLevel.Error);
         }
 
         _isBuilding = false;
@@ -630,18 +588,18 @@
 
     private async Task HandleBatchCompletedAsync(List<string> errors)
     {
-        _isTerminalExpanded = true;
+        OutputBus.SetActiveChannel(OutputChannel.Output, true);
         if (errors.Count > 0)
         {
             _lastErrors = errors.ToList();
             foreach (var err in errors)
-                _logs.Add(new("✗", err, "log-error"));
-            _logs.Add(new("⚠", $"Batch scaffold finished with {errors.Count} error(s).", "log-error"));
+                OutputBus.Log(OutputChannel.Output, $"✗ {err}", OutputLevel.Error);
+            OutputBus.Log(OutputChannel.Output, $"⚠ Batch scaffold finished with {errors.Count} error(s).", OutputLevel.Error);
         }
         else
         {
             _lastErrors.Clear();
-            _logs.Add(new("✅", "Batch scaffold completed successfully!", "log-success"));
+            OutputBus.Log(OutputChannel.Output, "✅ Batch scaffold completed successfully!", OutputLevel.Success);
             if (_autoBuildAfterScaffold)
                 await RunBuildVerifyAsync();
         }
@@ -657,8 +615,6 @@
         }
         catch { }
     }
-
-    private record LogEntry(string Icon, string Message, string CssClass);
 
     public void Dispose()
         => State.OnStateChanged -= HandleWorkspaceStateChanged;

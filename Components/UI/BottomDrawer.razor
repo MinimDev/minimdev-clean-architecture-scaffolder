@@ -1,0 +1,176 @@
+@using ArchStudio.Services
+@inject OutputBusService OutputBus
+@inject ProjectRunnerService Runner
+@inject IJSRuntime JS
+@implements IDisposable
+
+<div class="bottom-drawer @(OutputBus.IsDrawerOpen ? "open" : "collapsed")">
+    <div class="drawer-header">
+        <div class="drawer-tabs">
+            @foreach (var tab in Channels)
+            {
+                var isActive = OutputBus.ActiveChannel == tab.Channel && OutputBus.IsDrawerOpen;
+                <button class="drawer-tab @(isActive ? "active" : "")"
+                        @onclick="() => OutputBus.SetActiveChannel(tab.Channel, true)">
+                    <span>@tab.Label</span>
+                    @if (tab.Channel == OutputChannel.Build && (OutputBus.BuildErrorCount > 0 || OutputBus.BuildWarningCount > 0))
+                    {
+                        <span class="drawer-badge @(OutputBus.BuildErrorCount > 0 ? "err" : "warn")">
+                            @(OutputBus.BuildErrorCount > 0 ? $"{OutputBus.BuildErrorCount} err" : $"{OutputBus.BuildWarningCount} warn")
+                        </span>
+                    }
+                    else if (tab.Channel == OutputChannel.WebAPI && Runner.WebApi.State == RunServiceState.Running)
+                    {
+                        <span class="status-dot running"></span>
+                    }
+                    else if (tab.Channel == OutputChannel.WebUI && Runner.WebUI.State == RunServiceState.Running)
+                    {
+                        <span class="status-dot running"></span>
+                    }
+                </button>
+            }
+        </div>
+        <div class="drawer-actions">
+            @if (OutputBus.IsDrawerOpen)
+            {
+                <button class="drawer-action-btn" title="Copy visible logs" @onclick="CopyCurrentAsync">
+                    <StudioIcon Name="copy" Size="13" />
+                    <span>@(_copied ? "Copied" : "Copy")</span>
+                </button>
+                <button class="drawer-action-btn" title="Clear visible logs" @onclick="ClearCurrent">
+                    <StudioIcon Name="trash" Size="13" />
+                </button>
+            }
+            <button class="drawer-action-btn" title="@(OutputBus.IsDrawerOpen ? "Collapse panel" : "Expand panel")" @onclick="OutputBus.ToggleDrawer">
+                <StudioIcon Name="@(OutputBus.IsDrawerOpen ? "chevron-down" : "chevron-up")" Size="14" />
+            </button>
+        </div>
+    </div>
+
+    @if (OutputBus.IsDrawerOpen)
+    {
+        <div class="drawer-body">
+            @if (OutputBus.ActiveChannel is OutputChannel.WebAPI or OutputChannel.WebUI)
+            {
+                var svcName = OutputBus.ActiveChannel == OutputChannel.WebAPI ? "WebAPI" : "WebUI";
+                var logs = Runner.GetLogs(svcName);
+                @if (logs.Count == 0)
+                {
+                    <div class="drawer-empty">No @svcName output yet. Click Run to start the service.</div>
+                }
+                else
+                {
+                    @foreach (var entry in logs)
+                    {
+                        <div class="drawer-line @(entry.IsError ? "lvl-error" : "lvl-info")">
+                            <span class="drawer-ts">@entry.Timestamp.ToString("HH:mm:ss")</span>
+                            <span class="drawer-text">@entry.Line</span>
+                        </div>
+                    }
+                }
+            }
+            else
+            {
+                var lines = OutputBus.GetLines(OutputBus.ActiveChannel);
+                @if (lines.Count == 0)
+                {
+                    <div class="drawer-empty">
+                        @(OutputBus.ActiveChannel == OutputChannel.Build
+                            ? "Ready. Click Build to verify the target solution."
+                            : OutputBus.ActiveChannel == OutputChannel.Migrations
+                                ? "Ready. Migration commands and results will appear here."
+                                : "Ready. Configure an entity and layers, then click Run Scaffold.")
+                    </div>
+                }
+                else
+                {
+                    @foreach (var line in lines)
+                    {
+                        var clickable = !string.IsNullOrEmpty(line.RelativeFilePath) && OnOpenFile.HasDelegate;
+                        <div class="drawer-line @LevelClass(line.Level) @(clickable ? "clickable" : "")"
+                             @onclick="() => HandleLineClick(line)"
+                             title="@(clickable ? $"Open {line.RelativeFilePath}" : "")">
+                            <span class="drawer-ts">@line.Timestamp.ToString("HH:mm:ss")</span>
+                            <span class="drawer-text">@line.Text</span>
+                        </div>
+                    }
+                }
+            }
+        </div>
+    }
+</div>
+
+@code {
+    [Parameter] public EventCallback<(string Path, int? Line)> OnOpenFile { get; set; }
+
+    private bool _copied = false;
+
+    private static readonly (OutputChannel Channel, string Label)[] Channels =
+    [
+        (OutputChannel.Output, "Output"),
+        (OutputChannel.Build, "Build"),
+        (OutputChannel.WebAPI, "WebAPI"),
+        (OutputChannel.WebUI, "WebUI"),
+        (OutputChannel.Migrations, "Migrations")
+    ];
+
+    protected override void OnInitialized()
+    {
+        OutputBus.OnChanged += HandleChanged;
+        Runner.OnChanged += HandleChanged;
+    }
+
+    private void HandleChanged() => _ = InvokeAsync(StateHasChanged);
+
+    private static string LevelClass(OutputLevel level) => level switch
+    {
+        OutputLevel.Success => "lvl-success",
+        OutputLevel.Warning => "lvl-warn",
+        OutputLevel.Error => "lvl-error",
+        _ => "lvl-info"
+    };
+
+    private async Task HandleLineClick(OutputLogLine line)
+    {
+        if (!string.IsNullOrEmpty(line.RelativeFilePath) && OnOpenFile.HasDelegate)
+            await OnOpenFile.InvokeAsync((line.RelativeFilePath, line.LineNumber));
+    }
+
+    private void ClearCurrent()
+    {
+        if (OutputBus.ActiveChannel is OutputChannel.WebAPI or OutputChannel.WebUI)
+            Runner.ClearLogs();
+        else
+            OutputBus.Clear(OutputBus.ActiveChannel);
+    }
+
+    private async Task CopyCurrentAsync()
+    {
+        try
+        {
+            string text;
+            if (OutputBus.ActiveChannel is OutputChannel.WebAPI or OutputChannel.WebUI)
+            {
+                var svc = OutputBus.ActiveChannel == OutputChannel.WebAPI ? "WebAPI" : "WebUI";
+                text = string.Join(Environment.NewLine, Runner.GetLogs(svc).Select(l => l.Line));
+            }
+            else
+            {
+                text = string.Join(Environment.NewLine, OutputBus.GetLines(OutputBus.ActiveChannel).Select(l => l.Text));
+            }
+            await JS.InvokeVoidAsync("navigator.clipboard.writeText", text);
+            _copied = true;
+            StateHasChanged();
+            await Task.Delay(1400);
+            _copied = false;
+            StateHasChanged();
+        }
+        catch { }
+    }
+
+    public void Dispose()
+    {
+        OutputBus.OnChanged -= HandleChanged;
+        Runner.OnChanged -= HandleChanged;
+    }
+}

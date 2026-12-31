@@ -33,9 +33,11 @@
   --font-ui:   'Inter', system-ui, sans-serif;
   --font-code: 'JetBrains Mono', 'Cascadia Code', monospace;
 
-  --sidebar-w:      252px;
-  --panel-right-w:  324px;
-  --header-h:       48px;
+  --sidebar-w:      268px;
+  --panel-right-w:  312px;
+  --drawer-h:       200px;
+  --header-h:       44px;
+  --statusbar-h:    24px;
 }
 
 .app-shell[data-theme="dark"] {
@@ -82,23 +84,33 @@ body {
 /* ── Layout Shell ──────────── */
 .app-shell {
   display: grid;
-  grid-template-rows: var(--header-h) 1fr;
+  grid-template-rows: var(--header-h) 1fr var(--statusbar-h);
   grid-template-columns: var(--sidebar-w) 5px 1fr 5px var(--panel-right-w);
   grid-template-areas:
     "header header header header header"
-    "sidebar resizer-left main resizer-right right-panel";
+    "sidebar resizer-left center resizer-right right-panel"
+    "statusbar statusbar statusbar statusbar statusbar";
   height: 100vh;
   overflow: hidden;
   background: var(--bg-primary);
   color: var(--text-primary);
 }
 
-.main-canvas {
-  grid-area: main;
-  overflow: hidden;
+.center-stack {
+  grid-area: center;
   display: flex;
   flex-direction: column;
   min-width: 320px;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.main-canvas {
+  flex: 1;
+  min-height: 120px;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
   background: var(--bg-primary);
 }
 
@@ -1051,5 +1063,207 @@ button:disabled,
   overflow: hidden;
   margin-bottom: 6px;
 }
+
+/* ── Horizontal Resizer (Bottom Drawer) ──────────────────── */
+.pane-resizer-h {
+  height: 5px;
+  flex-shrink: 0;
+  background: var(--border);
+  cursor: ns-resize;
+  position: relative;
+  transition: background .15s ease;
+  z-index: 25;
+}
+.pane-resizer-h::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: -4px;
+  bottom: -4px;
+  cursor: ns-resize;
+}
+.pane-resizer-h:hover,
+.pane-resizer-h.is-dragging {
+  background: var(--accent-primary);
+}
+
+/* ── Core Entity Badge ───────────────────────────────────── */
+.core-entity-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 10px;
+  font-weight: 700;
+  padding: 2px 8px;
+  border-radius: 99px;
+  color: #b45309;
+  background: rgba(245, 158, 11, 0.14);
+  border: 1px solid rgba(245, 158, 11, 0.45);
+}
+.app-shell[data-theme="dark"] .core-entity-badge {
+  color: #fde68a;
+}
+
+/* ── Bottom Drawer ───────────────────────────────────────── */
+.bottom-drawer {
+  display: flex;
+  flex-direction: column;
+  background: var(--bg-secondary);
+  border-top: 1px solid var(--border);
+  flex-shrink: 0;
+}
+.bottom-drawer.open {
+  height: var(--drawer-h);
+}
+.bottom-drawer.collapsed {
+  height: 30px;
+}
+.drawer-header {
+  height: 30px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 10px;
+  background: var(--bg-secondary);
+  border-bottom: 1px solid var(--border);
+  flex-shrink: 0;
+}
+.drawer-tabs {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  height: 100%;
+}
+.drawer-tab {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 100%;
+  padding: 0 10px;
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--text-muted);
+  background: transparent;
+  border: none;
+  border-bottom: 2px solid transparent;
+  cursor: pointer;
+}
+.drawer-tab:hover { color: var(--text-primary); }
+.drawer-tab.active {
+  color: var(--accent-bright);
+  border-bottom-color: var(--accent-primary);
+}
+.drawer-badge {
+  font-size: 9px;
+  font-weight: 700;
+  padding: 1px 5px;
+  border-radius: 99px;
+}
+.drawer-badge.err { background: #dc2626; color: #fff; }
+.drawer-badge.warn { background: #d97706; color: #fff; }
+.drawer-actions {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+.drawer-action-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 6px;
+  font-size: 10px;
+  color: var(--text-muted);
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: 5px;
+  cursor: pointer;
+}
+.drawer-action-btn:hover {
+  color: var(--text-primary);
+  background: var(--bg-hover);
+  border-color: var(--border);
+}
+.drawer-body {
+  flex: 1;
+  overflow-y: auto;
+  padding: 6px 10px;
+  background: #0d1117;
+  font-family: var(--font-code);
+  font-size: 11px;
+  line-height: 1.5;
+}
+.drawer-empty { color: #64748b; padding: 6px 2px; }
+.drawer-line {
+  display: flex;
+  gap: 8px;
+  padding: 1px 4px;
+  border-radius: 3px;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+.drawer-line.clickable { cursor: pointer; }
+.drawer-line.clickable:hover { background: rgba(99, 102, 241, 0.16); }
+.drawer-ts { color: #64748b; flex-shrink: 0; font-size: 10px; }
+.drawer-line.lvl-info .drawer-text { color: #e2e8f0; }
+.drawer-line.lvl-success .drawer-text { color: #4ade80; }
+.drawer-line.lvl-warn .drawer-text { color: #fbbf24; }
+.drawer-line.lvl-error .drawer-text { color: #f87171; }
+
+/* ── Status Bar ──────────────────────────────────────────── */
+.status-bar {
+  grid-area: statusbar;
+  height: var(--statusbar-h);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 10px;
+  background: var(--accent-primary);
+  color: #ffffff;
+  font-size: 11px;
+  user-select: none;
+  z-index: 25;
+}
+.app-shell[data-theme="dark"] .status-bar {
+  background: #1e1b4b;
+  border-top: 1px solid var(--border);
+}
+.status-left, .status-right {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.status-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 0 6px;
+  height: 20px;
+  font-size: 11px;
+  color: rgba(255, 255, 255, 0.92);
+  background: transparent;
+  border: none;
+  border-radius: 4px;
+  cursor: pointer;
+}
+.status-item.static { cursor: default; opacity: 0.88; }
+.status-item:not(.static):hover { background: rgba(255, 255, 255, 0.16); }
+.status-sep { opacity: 0.35; }
+.status-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  display: inline-block;
+}
+.status-dot.idle { background: #cbd5e1; }
+.status-dot.running { background: #4ade80; box-shadow: 0 0 6px #4ade80; }
+.status-dot.error { background: #f87171; }
+
+.theme-toggle-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
 
 

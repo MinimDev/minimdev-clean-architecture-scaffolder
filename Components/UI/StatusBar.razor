@@ -1,0 +1,75 @@
+@using ArchStudio.Services
+@inject AppState State
+@inject ProjectRunnerService Runner
+@inject OutputBusService OutputBus
+@inject AppUpdateService UpdateService
+@implements IDisposable
+
+<footer class="status-bar">
+    <div class="status-left">
+        <button class="status-item" @onclick="OutputBus.ToggleDrawer" title="Toggle Output Drawer">
+            <span class="status-dot @(Runner.IsAnyRunning ? "running" : OutputBus.BuildErrorCount > 0 ? "error" : "idle")"></span>
+            <span>@(Runner.IsAnyRunning ? "Services Running" : OutputBus.BuildErrorCount > 0 ? $"{OutputBus.BuildErrorCount} Build Error(s)" : "Ready")</span>
+        </button>
+
+        @if (!string.IsNullOrEmpty(State.RootNamespace))
+        {
+            <span class="status-sep">|</span>
+            <span class="status-item static">@State.RootNamespace</span>
+        }
+        <span class="status-sep">|</span>
+        <span class="status-item static">@State.Entities.Count Entities</span>
+        <span class="status-item static">@State.Enums.Count Enums</span>
+    </div>
+
+    <div class="status-right">
+        <span class="status-item static">.NET 10</span>
+        <button class="status-item" @onclick="CheckUpdateAsync" disabled="@_isChecking"
+                title="@(_updateMessage ?? $"Current version v{UpdateService.CurrentVersion}")">
+            <StudioIcon Name="update" Size="12" />
+            <span>@(_isChecking ? "Checking..." : _updateLabel)</span>
+        </button>
+    </div>
+</footer>
+
+@code {
+    [Parameter] public EventCallback OnOpenUpdates { get; set; }
+
+    private bool _isChecking = false;
+    private string? _updateMessage;
+    private string _updateLabel = "v1.3.0";
+
+    protected override void OnInitialized()
+    {
+        _updateLabel = $"v{UpdateService.CurrentVersion}";
+        State.OnStateChanged += HandleChanged;
+        Runner.OnChanged += HandleChanged;
+        OutputBus.OnChanged += HandleChanged;
+    }
+
+    private void HandleChanged() => _ = InvokeAsync(StateHasChanged);
+
+    private async Task CheckUpdateAsync()
+    {
+        if (OnOpenUpdates.HasDelegate)
+        {
+            await OnOpenUpdates.InvokeAsync();
+            return;
+        }
+
+        _isChecking = true;
+        StateHasChanged();
+        var res = await UpdateService.CheckForUpdatesAsync();
+        _updateMessage = res.Message;
+        _updateLabel = res.HasUpdate ? $"Update v{res.TargetVersion}" : $"v{UpdateService.CurrentVersion}";
+        _isChecking = false;
+        StateHasChanged();
+    }
+
+    public void Dispose()
+    {
+        State.OnStateChanged -= HandleChanged;
+        Runner.OnChanged -= HandleChanged;
+        OutputBus.OnChanged -= HandleChanged;
+    }
+}

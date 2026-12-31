@@ -2,6 +2,7 @@
 @inject AppState State
 @inject AppUpdateService UpdateService
 @inject ProjectRunnerService Runner
+@inject OutputBusService OutputBus
 @inject NativeCursorService CursorService
 @inject IJSRuntime JS
 @implements IDisposable
@@ -11,37 +12,25 @@
     <header class="app-header">
         <div class="logo">
             <div class="logo-icon" style="background:transparent;box-shadow:none;padding:0;">
-                <img src="images/minimdev-logo.png" alt="MinimDev" style="width:26px;height:26px;object-fit:contain;border-radius:6px;" />
+                <img src="images/minimdev-logo.png" alt="MinimDev" style="width:24px;height:24px;object-fit:contain;border-radius:5px;" />
             </div>
-            <span>MinimDevArchStudio</span>
+            <span>ArchStudio</span>
         </div>
         @if (!string.IsNullOrEmpty(State.RootNamespace))
         {
-            <span class="header-badge">📦 @State.RootNamespace</span>
+            <span class="header-badge">@State.RootNamespace</span>
         }
-        <span class="header-badge" style="background:transparent; border-color:var(--border); color:var(--text-muted)">
-            Entities: @State.Entities.Count
-        </span>
-        
+
         <div class="header-spacer"></div>
 
         @if (_hasUpdate)
         {
             <button class="theme-toggle-btn"
-                    style="border-color:var(--accent-cyan); color:var(--accent-cyan);"
+                    style="border-color:var(--accent-cyan); color:var(--accent-cyan); font-weight:700;"
                     @onclick="ApplyUpdateAsync"
                     disabled="@_isUpdating"
                     title="Download and install ArchStudio update">
-                @(_isUpdating ? $"⏳ Updating {_updateProgress}%..." : $"⬆️ Update v{_targetVersion}")
-            </button>
-        }
-        else
-        {
-            <button class="theme-toggle-btn"
-                    @onclick="CheckUpdateAsync"
-                    disabled="@_isCheckingUpdate"
-                    title="@(_updateMessage ?? $"Current version: {UpdateService.CurrentVersion}")">
-                @(_isCheckingUpdate ? "⏳ Checking..." : "🔄 Updates")
+                @(_isUpdating ? $"Updating {_updateProgress}%..." : $"Update v{_targetVersion}")
             </button>
         }
 
@@ -50,21 +39,26 @@
                 @onclick="() => _showRunModal = true"
                 disabled="@(string.IsNullOrEmpty(State.WorkspacePath))"
                 title="Run WebAPI & WebUI from ArchStudio">
-            @(Runner.IsAnyRunning ? "🟢 Running" : "▶ Run")
+            <StudioIcon Name="@(Runner.IsAnyRunning ? "stop" : "run")" Size="13" />
+            <span>@(Runner.IsAnyRunning ? "Running" : "Run")</span>
         </button>
 
         <button class="theme-toggle-btn"
                 @onclick="() => _showMigrationsModal = true"
                 disabled="@(string.IsNullOrEmpty(State.WorkspacePath))"
                 title="EF Core Database Migrations Helper">
-            🗄️ Migrations
+            <StudioIcon Name="migrations" Size="13" />
+            <span>Migrations</span>
+        </button>
+
+        <button class="theme-toggle-btn" @onclick="OutputBus.ToggleDrawer" title="Toggle Bottom Output Drawer">
+            <StudioIcon Name="terminal" Size="13" />
         </button>
 
         <button class="theme-toggle-btn" @onclick="ToggleTheme" title="Toggle Theme (Dark / Light)">
-            @(_theme == "dark" ? "🌙 Dark" : "☀️ Light")
+            <StudioIcon Name="@(_theme == "dark" ? "moon" : "sun")" Size="13" />
+            <span>@(_theme == "dark" ? "Dark" : "Light")</span>
         </button>
-
-        <span class="header-badge">.NET Clean Architecture</span>
     </header>
 
     <!-- ── Sidebar ── -->
@@ -73,16 +67,26 @@
     <!-- ── Left Resizer ── -->
     <div class="pane-resizer resizer-left" style="cursor: ew-resize;" title="Drag to resize sidebar (double-click to reset)"></div>
 
-    <!-- ── Main Canvas ── -->
-    <main class="main-canvas">
-        @Body
-    </main>
+    <!-- ── Center Stack (Canvas + Resizable Bottom Drawer) ── -->
+    <div class="center-stack @(OutputBus.IsDrawerOpen ? "drawer-open" : "drawer-collapsed")">
+        <main class="main-canvas">
+            @Body
+        </main>
+        @if (OutputBus.IsDrawerOpen)
+        {
+            <div class="pane-resizer-h resizer-bottom" style="cursor: ns-resize;" title="Drag to resize output panel (double-click to reset)"></div>
+        }
+        <BottomDrawer />
+    </div>
 
     <!-- ── Right Resizer ── -->
     <div class="pane-resizer resizer-right" style="cursor: ew-resize;" title="Drag to resize panel (double-click to reset)"></div>
 
     <!-- ── Right Panel ── -->
     <LayerSelector />
+
+    <!-- ── Status Bar ── -->
+    <StatusBar OnOpenUpdates="CheckUpdateAsync" />
 </div>
 
 <MigrationHelperModal IsOpen="@_showMigrationsModal"
@@ -108,7 +112,10 @@
         _theme = Microsoft.Maui.Storage.Preferences.Default.Get("AppTheme", "dark");
         State.OnStateChanged += StateHasChanged;
         Runner.OnChanged += HandleRunnerChanged;
+        OutputBus.OnChanged += HandleRunnerChanged;
     }
+
+    private void HandleRunnerChanged() => _ = InvokeAsync(StateHasChanged);
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
@@ -121,6 +128,14 @@
             }
             catch { }
         }
+        else
+        {
+            try
+            {
+                await JS.InvokeVoidAsync("archStudioLayout.bindAll");
+            }
+            catch { }
+        }
     }
 
     [JSInvokable]
@@ -129,10 +144,15 @@
         CursorService.SetResizeCursor(active);
     }
 
-    private void HandleRunnerChanged() => _ = InvokeAsync(StateHasChanged);
+    [JSInvokable]
+    public void SetCursorMode(string mode)
+    {
+        CursorService.SetCursorMode(mode);
+    }
 
     private async Task CheckUpdateAsync()
     {
+        if (_isCheckingUpdate) return;
         _isCheckingUpdate = true;
         StateHasChanged();
 
@@ -181,6 +201,7 @@
     {
         State.OnStateChanged -= StateHasChanged;
         Runner.OnChanged -= HandleRunnerChanged;
+        OutputBus.OnChanged -= HandleRunnerChanged;
         _selfRef?.Dispose();
     }
 }

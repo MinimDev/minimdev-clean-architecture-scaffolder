@@ -1,6 +1,7 @@
 @using ArchStudio.Services
 @inject AppState State
 @inject EfMigrationService EfService
+@inject OutputBusService OutputBus
 @inject IJSRuntime JS
 
 @if (IsOpen)
@@ -262,6 +263,12 @@
 
     private void AppendLog(string line)
     {
+        var level = line.Contains("error", StringComparison.OrdinalIgnoreCase)
+            ? OutputLevel.Error
+            : line.Contains("warning", StringComparison.OrdinalIgnoreCase)
+                ? OutputLevel.Warning
+                : OutputLevel.Info;
+        OutputBus.Log(OutputChannel.Migrations, line, level);
         _ = InvokeAsync(() =>
         {
             _logs.Add(line);
