@@ -3,8 +3,19 @@
 > **Target Repo:** `minimdev-clean-architecture-scaffolder` (ArchStudio)  
 > **Baseline:** Commit `d7ca92e` (`.NET 10 MAUI Blazor Hybrid`, `MauiVersion 10.0.130`, `0 Warning / 0 Error`)  
 > **Date:** 2026-12-31  
+> **Status:** ✅ **Completed & Verified (`0 Warning / 0 Error`)**  
 > **Scope:** Item **#5** (Cleanup & UI Refactoring) → **#4** (Generator & Template Quality) → **#1** (Preview / Dry-Run) → **#2** (Database Migration Helper GUI)  
 > **Out of Scope (ditunda):** Item **#3** (Offline Secret / ConnectionString Encryptor Tool)
+
+## Status Eksekusi
+
+| Fase | Area | Status | Commit |
+|---|---|---|---|
+| **Fase 1 (#5)** | Remove unused MAUI boilerplate & align `EntityBuilder` audit tooltips | ✅ Completed | `42566d5` |
+| **Fase 2A/2B (#4)** | Smart `Pluralizer`, `PluralNameOverride`, `HasTestsFolder`, & unit test `.sbn` templates | ✅ Completed | `a78171e` |
+| **Fase 2C (#4)** | JSON Export/Import entity schema (`.archstudio.json`) via native Windows file dialogs | ✅ Completed | `214784d` |
+| **Fase 3 (#1)** | Dry-run `PreviewScaffoldModal` with Generated vs Existing code viewer | ✅ Completed | `5003f74` |
+| **Fase 4 (#2)** | EF Core Migration Helper GUI (`ApplicationDbContext` & `IdentityDbContext`) | ✅ Completed | `1676d25` |
 
 ---
 
