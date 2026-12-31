@@ -32,11 +32,11 @@ public class TemplateEngine
             : entity.TableName);
         scriptObject.Add("db_schema", entity.DbSchema);
         scriptObject.Add("icon_name", string.IsNullOrWhiteSpace(entity.IconName) ? "Inventory2" : entity.IconName);
-        scriptObject.Add("properties", entity.Properties);
-        scriptObject.Add("dto_properties", entity.DtoProperties);
-        scriptObject.Add("entity_properties", entity.EntityProperties);
-        scriptObject.Add("fk_properties", entity.FkProperties);
-        scriptObject.Add("collection_fk_properties", entity.CollectionFkProperties);
+        scriptObject.Add("properties", entity.Properties.ToList());
+        scriptObject.Add("dto_properties", entity.DtoProperties.ToList());
+        scriptObject.Add("entity_properties", entity.EntityProperties.ToList());
+        scriptObject.Add("fk_properties", entity.FkProperties.ToList());
+        scriptObject.Add("collection_fk_properties", entity.CollectionFkProperties.ToList());
 
         // Options Support
         scriptObject.Add("require_authorization", options.RequireAuthorization);
