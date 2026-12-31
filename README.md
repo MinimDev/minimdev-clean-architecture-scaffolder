@@ -132,7 +132,32 @@ minimdev-clean-architecture-scaffolder/
 
 ---
 
-## 📦 Getting Started
+## 📦 Installation, Update & Uninstall
+
+### Option 1 — Windows Desktop Installer (Recommended — Auto-Update)
+1. Download **`MinimDevArchStudio-win-Setup.exe`** from [GitHub Releases](https://github.com/MinimDev/minimdev-clean-architecture-scaffolder/releases/latest).
+2. Run the installer (installs per-user to `%LocalAppData%\MinimDevArchStudio`, no Administrator privileges required, adds Start Menu shortcut).
+3. **Update:** Click **🔄 Updates** in the top header inside ArchStudio to download & apply delta updates automatically.
+4. **Uninstall:** Remove **MinimDevArchStudio** via Windows **Settings → Apps → Installed apps**.
+
+### Option 2 — `.NET Global Tool` via NuGet.org (`archstudio`)
+```powershell
+# Install launcher tool from NuGet
+dotnet tool install -g Minimdev.ArchStudio
+
+# Launch ArchStudio (auto-downloads Windows installer on first run if not installed yet)
+archstudio
+
+# Update tool & desktop app
+dotnet tool update -g Minimdev.ArchStudio
+archstudio --update
+
+# Uninstall desktop app & tool
+archstudio --uninstall
+dotnet tool uninstall -g Minimdev.ArchStudio
+```
+
+### Option 3 — Build & Run from Source
 
 1. **Clone the repository:**
    ```bash
