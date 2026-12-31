@@ -53,6 +53,7 @@ jobs:
             -v ${{ steps.version.outputs.VALUE }} `
             -p ./publish/ArchStudio `
             -e ArchStudio.exe `
+            -i ./Platforms/Windows/minimdev.ico `
             -o ./Releases
 
       - name: Create GitHub Release & Upload Assets

@@ -7,7 +7,9 @@
     <!-- ── Header ── -->
     <header class="app-header">
         <div class="logo">
-            <div class="logo-icon">⚡</div>
+            <div class="logo-icon" style="background:transparent;box-shadow:none;padding:0;">
+                <img src="images/minimdev-logo.png" alt="MinimDev" style="width:26px;height:26px;object-fit:contain;border-radius:6px;" />
+            </div>
             <span>MinimDevArchStudio</span>
         </div>
         @if (!string.IsNullOrEmpty(State.RootNamespace))
