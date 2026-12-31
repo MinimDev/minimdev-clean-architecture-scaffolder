@@ -301,7 +301,7 @@ public class CodeGenerator
             list.Add(("Persistence/EfConfiguration.sbn",
                 $"src/Infrastructure/{ns}.Infrastructure.Persistence/Configurations/{n}Configuration.cs"));
 
-        if (opts.GeneratePersistenceRepository)
+        if (opts.GenerateDomainRepository && opts.GeneratePersistenceRepository)
             list.Add(("Persistence/Repository.sbn",
                 $"src/Infrastructure/{ns}.Infrastructure.Persistence/Repositories/{n}Repository.cs"));
 

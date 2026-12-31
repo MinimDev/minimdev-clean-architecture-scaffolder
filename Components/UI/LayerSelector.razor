@@ -122,10 +122,11 @@
                         <label for="chk-efcfg">EF Configuration</label>
                         <span class="layer-file">Configurations/</span>
                     </div>
-                    <div class="layer-item">
-                        <input type="checkbox" id="chk-repo" @bind="_opts.GeneratePersistenceRepository" />
+                    <div class="layer-item" style="opacity: @(_opts.GenerateDomainRepository ? "1" : "0.5")"
+                         title="@(_opts.GenerateDomainRepository ? "" : "Requires IRepository Interface (Application layer)")">
+                        <input type="checkbox" id="chk-repo" @bind="_opts.GeneratePersistenceRepository" disabled="@(!_opts.GenerateDomainRepository)" />
                         <label for="chk-repo">Repository Impl</label>
-                        <span class="layer-file">Repositories/</span>
+                        <span class="layer-file">@(_opts.GenerateDomainRepository ? "Repositories/" : "needs IRepo")</span>
                     </div>
                 </div>
             }
