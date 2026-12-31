@@ -19,6 +19,13 @@
         
         <div class="header-spacer"></div>
 
+        <button class="theme-toggle-btn"
+                @onclick="() => _showMigrationsModal = true"
+                disabled="@(string.IsNullOrEmpty(State.WorkspacePath))"
+                title="EF Core Database Migrations Helper">
+            🗄️ Migrations
+        </button>
+
         <button class="theme-toggle-btn" @onclick="ToggleTheme" title="Toggle Theme (Dark / Light)">
             @(_theme == "dark" ? "🌙 Dark" : "☀️ Light")
         </button>
@@ -38,8 +45,12 @@
     <LayerSelector />
 </div>
 
+<MigrationHelperModal IsOpen="@_showMigrationsModal"
+                      OnClose="() => _showMigrationsModal = false" />
+
 @code {
     private string _theme = "dark";
+    private bool _showMigrationsModal = false;
 
     protected override void OnInitialized()
     {

@@ -1,0 +1,219 @@
+@using ArchStudio.Services
+@inject AppState State
+@inject EfMigrationService EfService
+@inject IJSRuntime JS
+
+@if (IsOpen)
+{
+    <div class="modal-overlay">
+        <div class="modal-box" style="max-width:720px; width:94%;">
+            <div class="modal-header" style="display:flex; justify-content:space-between; align-items:center;">
+                <div>
+                    <span style="font-size:18px">🗄️</span> EF Core Database Migrations
+                </div>
+                <button @onclick="CloseAsync" disabled="@_isRunning"
+                        style="background:none; border:none; color:var(--text-muted); cursor:pointer; font-size:16px;">✕</button>
+            </div>
+
+            <div class="modal-body" style="max-height:74vh; overflow-y:auto;">
+                @if (_status != null && !_status.IsDotnetEfInstalled)
+                {
+                    <div style="padding:10px 12px; border-radius:8px; background:rgba(248,113,113,0.12); border:1px solid #f87171; color:#fca5a5; font-size:12px; margin-bottom:12px;">
+                        <strong>dotnet-ef tool not found.</strong> Install it globally once:
+                        <div style="margin-top:4px; font-family:monospace; color:#fff;">dotnet tool install --global dotnet-ef</div>
+                    </div>
+                }
+                else if (_status != null)
+                {
+                    <div style="font-size:11px; color:var(--text-muted); margin-bottom:10px;">
+                        Workspace: <strong style="color:var(--accent-bright)">@State.RootNamespace</strong> ·
+                        dotnet-ef: <span style="color:#4ade80">@(_status.DotnetEfVersion ?? "ready")</span>
+                    </div>
+                }
+
+                <!-- Context Tabs -->
+                <div style="display:flex; gap:8px; margin-bottom:12px;">
+                    <button class="preset-chip"
+                            style="flex:1; padding:8px; font-weight:700; border-color:@(_activeContext == "ApplicationDbContext" ? "var(--accent-bright)" : "var(--border)"); background:@(_activeContext == "ApplicationDbContext" ? "var(--accent-glow)" : "transparent");"
+                            @onclick='() => SwitchContext("ApplicationDbContext")'>
+                        📦 ApplicationDbContext (@(_status?.ApplicationMigrations.Count ?? 0))
+                    </button>
+                    <button class="preset-chip"
+                            style="flex:1; padding:8px; font-weight:700; border-color:@(_activeContext == "IdentityDbContext" ? "var(--accent-bright)" : "var(--border)"); background:@(_activeContext == "IdentityDbContext" ? "var(--accent-glow)" : "transparent");"
+                            @onclick='() => SwitchContext("IdentityDbContext")'>
+                        🔐 IdentityDbContext (@(_status?.IdentityMigrations.Count ?? 0))
+                    </button>
+                </div>
+
+                <!-- Add Migration -->
+                <div class="form-group" style="margin-bottom:10px;">
+                    <label class="form-label">Migration Name (@_activeContext)</label>
+                    <div style="display:flex; gap:8px;">
+                        <input class="form-input" style="flex:1;" @bind="_migrationName" @bind:event="oninput"
+                               placeholder="@GetDefaultMigrationName(_activeContext)" disabled="@_isRunning" />
+                        <button class="btn-confirm" style="padding:6px 14px; font-size:12px;"
+                                @onclick="RunAddMigrationAsync"
+                                disabled="@(_isRunning || _status?.IsDotnetEfInstalled != true || !EfService.IsValidMigrationName(_migrationName))">
+                            ➕ Add Migration
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Action Buttons -->
+                <div style="display:flex; gap:8px; margin-bottom:12px;">
+                    <button class="preset-chip" style="flex:1; padding:8px 12px; font-size:12px;"
+                            @onclick="() => RunUpdateDatabaseAsync(_activeContext)"
+                            disabled="@(_isRunning || _status?.IsDotnetEfInstalled != true)">
+                        🚀 Update @_activeContext
+                    </button>
+                    <button class="preset-chip" style="flex:1; padding:8px 12px; font-size:12px; border-color:var(--accent-cyan); color:var(--accent-cyan);"
+                            @onclick="RunUpdateBothAsync"
+                            disabled="@(_isRunning || _status?.IsDotnetEfInstalled != true)">
+                        ⚡ Update Both Databases
+                    </button>
+                </div>
+
+                <!-- CLI Command Preview -->
+                <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:4px;">
+                    <span style="font-size:10px; font-weight:700; text-transform:uppercase; letter-spacing:.06em; color:var(--text-muted);">CLI Preview</span>
+                    <button class="preset-chip" style="font-size:10px; padding:2px 8px;" @onclick="CopyPreviewAsync">
+                        @(_copied ? "✓ Copied" : "📋 Copy")
+                    </button>
+                </div>
+                <div style="background:#0d1117; border:1px solid var(--border); border-radius:6px; padding:8px 10px; font-family:monospace; font-size:11px; color:var(--accent-cyan); word-break:break-all; margin-bottom:12px;">
+                    @EfService.BuildCliPreview(State.RootNamespace ?? "MyApp", _activeContext, "add", _migrationName)
+                </div>
+
+                <!-- Live Output Log -->
+                <div style="font-size:10px; font-weight:700; text-transform:uppercase; letter-spacing:.06em; color:var(--text-muted); margin-bottom:4px;">
+                    Output Log
+                </div>
+                <div style="background:#0d1117; border:1px solid var(--border); border-radius:6px; padding:8px 10px; height:180px; overflow-y:auto; font-family:monospace; font-size:11px; line-height:1.45; color:#e6edf3; white-space:pre-wrap;">
+                    @if (_logs.Count == 0)
+                    {
+                        <span style="color:var(--text-muted)">Ready. Choose a DbContext and run Add Migration or Update Database.</span>
+                    }
+                    else
+                    {
+                        @string.Join("\n", _logs)
+                    }
+                </div>
+            </div>
+
+            <div class="modal-actions">
+                <button class="btn-cancel" @onclick="CloseAsync" disabled="@_isRunning">Close</button>
+            </div>
+        </div>
+    </div>
+}
+
+@code {
+    [Parameter] public bool IsOpen { get; set; }
+    [Parameter] public EventCallback OnClose { get; set; }
+
+    private EfWorkspaceStatus? _status;
+    private string _activeContext = "ApplicationDbContext";
+    private string _migrationName = "InitApplicationDbContext";
+    private List<string> _logs = new();
+    private bool _isRunning = false;
+    private bool _wasOpen = false;
+    private bool _copied = false;
+
+    protected override async Task OnParametersSetAsync()
+    {
+        if (IsOpen && !_wasOpen && !string.IsNullOrEmpty(State.WorkspacePath) && !string.IsNullOrEmpty(State.RootNamespace))
+        {
+            _wasOpen = true;
+            await RefreshStatusAsync();
+        }
+        else if (!IsOpen)
+        {
+            _wasOpen = false;
+        }
+    }
+
+    private async Task RefreshStatusAsync()
+    {
+        if (string.IsNullOrEmpty(State.WorkspacePath) || string.IsNullOrEmpty(State.RootNamespace)) return;
+        _status = await EfService.InspectWorkspaceAsync(State.WorkspacePath, State.RootNamespace);
+        _migrationName = GetDefaultMigrationName(_activeContext);
+        StateHasChanged();
+    }
+
+    private void SwitchContext(string contextName)
+    {
+        _activeContext = contextName;
+        _migrationName = GetDefaultMigrationName(contextName);
+        _copied = false;
+    }
+
+    private string GetDefaultMigrationName(string contextName)
+    {
+        if (contextName == "IdentityDbContext")
+            return (_status?.IdentityMigrations.Count ?? 0) == 0 ? "InitIdentity" : "UpdateIdentity";
+
+        if ((_status?.ApplicationMigrations.Count ?? 0) == 0)
+            return "InitApplicationDbContext";
+
+        var active = State.ActiveEntity?.EntityName;
+        return !string.IsNullOrWhiteSpace(active) ? $"Add{active}Entity" : "UpdateApplicationSchema";
+    }
+
+    private async Task RunAddMigrationAsync()
+    {
+        if (string.IsNullOrEmpty(State.WorkspacePath) || string.IsNullOrEmpty(State.RootNamespace)) return;
+        _isRunning = true;
+        _logs.Add($"▶ Running: {EfService.BuildCliPreview(State.RootNamespace, _activeContext, "add", _migrationName)}");
+        StateHasChanged();
+
+        var result = await EfService.AddMigrationAsync(
+            State.WorkspacePath, State.RootNamespace, _activeContext, _migrationName, AppendLog);
+
+        _logs.Add(result.Success ? "✅ Migration created successfully." : $"❌ Failed (exit code {result.ExitCode}).");
+        _isRunning = false;
+        await RefreshStatusAsync();
+    }
+
+    private async Task RunUpdateDatabaseAsync(string contextName)
+    {
+        if (string.IsNullOrEmpty(State.WorkspacePath) || string.IsNullOrEmpty(State.RootNamespace)) return;
+        _isRunning = true;
+        _logs.Add($"▶ Running: {EfService.BuildCliPreview(State.RootNamespace, contextName, "update")}");
+        StateHasChanged();
+
+        var result = await EfService.UpdateDatabaseAsync(
+            State.WorkspacePath, State.RootNamespace, contextName, AppendLog);
+
+        _logs.Add(result.Success ? $"✅ {contextName} updated successfully." : $"❌ {contextName} update failed (exit code {result.ExitCode}).");
+        _isRunning = false;
+        StateHasChanged();
+    }
+
+    private async Task RunUpdateBothAsync()
+    {
+        await RunUpdateDatabaseAsync("ApplicationDbContext");
+        await RunUpdateDatabaseAsync("IdentityDbContext");
+    }
+
+    private void AppendLog(string line)
+    {
+        _ = InvokeAsync(() =>
+        {
+            _logs.Add(line);
+            StateHasChanged();
+        });
+    }
+
+    private async Task CopyPreviewAsync()
+    {
+        try
+        {
+            var cmd = EfService.BuildCliPreview(State.RootNamespace ?? "MyApp", _activeContext, "add", _migrationName);
+            await JS.InvokeVoidAsync("navigator.clipboard.writeText", cmd);
+            _copied = true;
+        }
+        catch { }
+    }
+
+    private Task CloseAsync() => _isRunning ? Task.CompletedTask : OnClose.InvokeAsync();
+}
