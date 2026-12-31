@@ -4,6 +4,21 @@ namespace ArchStudio.Services;
 
 public record ScaffoldResult(string RelativePath, bool Success, string? Error = null);
 
+public enum PreviewAction
+{
+    Create,
+    Overwrite,
+    Skip,
+    Inject
+}
+
+public record ScaffoldPreviewItem(
+    string RelativePath,
+    PreviewAction Action,
+    string Content,
+    string? ExistingContent = null,
+    string? Error = null);
+
 public class CodeGenerator
 {
     private readonly TemplateEngine _engine;
@@ -13,6 +28,98 @@ public class CodeGenerator
     {
         _engine = engine;
         _fileManager = fileManager;
+    }
+
+    public async Task<List<ScaffoldPreviewItem>> GeneratePreviewAsync(
+        string workspacePath,
+        string rootNamespace,
+        EntityModel entity,
+        ScaffoldOptions options,
+        bool overwriteExisting = false)
+    {
+        var items = new List<ScaffoldPreviewItem>();
+        bool hasWebUIProject = Directory.Exists(
+            Path.Combine(workspacePath, "src", "Presentation", $"{rootNamespace}.WebUI"));
+        bool hasTestsFolder = Directory.Exists(Path.Combine(workspacePath, "tests"));
+
+        var tasks = BuildTaskList(entity, rootNamespace, options, hasWebUIProject, hasTestsFolder);
+
+        foreach (var (templatePath, outputRelativePath) in tasks)
+        {
+            var exists = _fileManager.FileExists(workspacePath, outputRelativePath);
+            var fullPath = Path.Combine(workspacePath, outputRelativePath.Replace('/', Path.DirectorySeparatorChar));
+            string? existingContent = exists && File.Exists(fullPath)
+                ? await File.ReadAllTextAsync(fullPath)
+                : null;
+
+            string rendered;
+            try
+            {
+                rendered = await _engine.RenderAsync(templatePath, entity, rootNamespace, options);
+            }
+            catch (Exception ex)
+            {
+                items.Add(new ScaffoldPreviewItem(
+                    outputRelativePath,
+                    exists && !overwriteExisting ? PreviewAction.Skip : (exists ? PreviewAction.Overwrite : PreviewAction.Create),
+                    string.Empty,
+                    existingContent,
+                    $"Template error: {ex.Message}"));
+                continue;
+            }
+
+            var action = !exists
+                ? PreviewAction.Create
+                : (overwriteExisting ? PreviewAction.Overwrite : PreviewAction.Skip);
+
+            items.Add(new ScaffoldPreviewItem(outputRelativePath, action, rendered, existingContent));
+        }
+
+        // Roslyn / file injection previews (read-only)
+        var n = entity.EntityName;
+        var pl = entity.EntityNamePlural;
+
+        if (options.GeneratePermissions)
+        {
+            items.Add(new ScaffoldPreviewItem(
+                $"Permissions.cs (Application{(hasWebUIProject ? " & WebUI" : "")})",
+                PreviewAction.Inject,
+                $"public static class {pl}\n{{\n    public const string View = \"Permissions.{pl}.View\";\n    public const string Create = \"Permissions.{pl}.Create\";\n    public const string Edit = \"Permissions.{pl}.Edit\";\n    public const string Delete = \"Permissions.{pl}.Delete\";\n}}"));
+        }
+
+        if (options.InjectDbContext)
+        {
+            items.Add(new ScaffoldPreviewItem(
+                "IApplicationDbContext.cs & ApplicationDbContext.cs",
+                PreviewAction.Inject,
+                $"// IApplicationDbContext:\nDbSet<{n}> {pl} {{ get; }}\n\n// ApplicationDbContext:\npublic DbSet<{n}> {pl} => Set<{n}>();"));
+        }
+
+        if (options.GenerateDomainRepository && options.GeneratePersistenceRepository)
+        {
+            items.Add(new ScaffoldPreviewItem(
+                "Persistence/DependencyInjection.cs",
+                PreviewAction.Inject,
+                $"services.AddScoped<I{n}Repository, Repositories.{n}Repository>();"));
+        }
+
+        if (hasWebUIProject && options.InjectWebUIDependencies)
+        {
+            items.Add(new ScaffoldPreviewItem(
+                "WebUI/Program.cs",
+                PreviewAction.Inject,
+                $"builder.Services.AddScoped<{pl}Client>();"));
+        }
+
+        if (hasWebUIProject && options.InjectNavMenu)
+        {
+            items.Add(new ScaffoldPreviewItem(
+                "WebUI/Components/Layout/NavMenu.razor",
+                PreviewAction.Inject,
+                $"<MudNavLink Href=\"{pl.ToLowerInvariant()}\" Match=\"NavLinkMatch.Prefix\" Icon=\"@Icons.Material.Rounded.{entity.IconName}\">\n    {pl}\n</MudNavLink>"));
+        }
+
+        return items;
     }
 
     public async IAsyncEnumerable<ScaffoldResult> ScaffoldAsync(

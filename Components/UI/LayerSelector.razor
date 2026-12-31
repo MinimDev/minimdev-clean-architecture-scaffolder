@@ -303,32 +303,19 @@
     }
 </div>
 
-<!-- Scaffold Confirmation Modal -->
-@if (_showConfirmModal)
-{
-    <div class="modal-overlay">
-        <div class="modal-box">
-            <div class="modal-header">
-                <span style="font-size:20px">✨</span> Confirm Scaffold
-            </div>
-            <div class="modal-body">
-                Are you sure you want to generate code for the entity <strong style="color:var(--accent-bright)">@State.ActiveEntity?.EntityName</strong>?
-                <br/><br/>
-                This action will instantly create and overwrite files based on your selected layers and properties.
-            </div>
-            <div class="modal-actions">
-                <button class="btn-cancel" @onclick="CancelScaffold">Cancel</button>
-                <button class="btn-confirm" @onclick="ConfirmScaffoldAsync">Yes, Scaffold it!</button>
-            </div>
-        </div>
-    </div>
-}
+<!-- Scaffold Preview & Confirmation Modal -->
+<PreviewScaffoldModal IsOpen="@_showConfirmModal"
+                      EntityName="@(State.ActiveEntity?.EntityName ?? "")"
+                      Items="@_previewItems"
+                      OnCancel="CancelScaffold"
+                      OnConfirm="ConfirmScaffoldAsync" />
 
 @code {
     private ScaffoldOptions _opts = new();
     private bool _isRunning = false;
     private bool _showConfirmModal = false;
     private bool _overwriteExisting = true;
+    private List<ScaffoldPreviewItem> _previewItems = new();
     private List<LogEntry> _logs = new();
 
     private bool _expandDomain = true;
@@ -463,10 +450,17 @@
         _opts.InjectDbContext = false;
     }
 
-    private void RequestScaffold()
+    private async Task RequestScaffold()
     {
         if (State.ActiveEntity is null || string.IsNullOrEmpty(State.WorkspacePath)) return;
+        _previewItems = await Generator.GeneratePreviewAsync(
+            State.WorkspacePath,
+            State.RootNamespace ?? "MyProject",
+            State.ActiveEntity,
+            _opts,
+            _overwriteExisting);
         _showConfirmModal = true;
+        StateHasChanged();
     }
 
     private void CancelScaffold()
