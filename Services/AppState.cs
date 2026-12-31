@@ -9,6 +9,7 @@ public class AppState
     public bool HasWebUIProject { get; private set; } = true;
     public bool HasTestsFolder { get; private set; } = true;
     public List<EntityModel> Entities { get; } = new();
+    public List<EnumModel> Enums { get; } = new();
     public EntityModel? ActiveEntity { get; private set; }
 
     public event Action? OnStateChanged;
@@ -50,6 +51,29 @@ public class AppState
         Entities.Remove(entity);
         if (ActiveEntity == entity)
             ActiveEntity = Entities.FirstOrDefault();
+        NotifyStateChanged();
+    }
+
+    public EnumModel AddEnum(string? name = null)
+    {
+        var model = new EnumModel
+        {
+            Name = string.IsNullOrWhiteSpace(name) ? $"Status{Enums.Count + 1}" : name.Trim(),
+            Members = new List<EnumMemberModel>
+            {
+                new() { Name = "Draft", Value = 0 },
+                new() { Name = "Active", Value = 1 },
+                new() { Name = "Archived", Value = 2 }
+            }
+        };
+        Enums.Add(model);
+        NotifyStateChanged();
+        return model;
+    }
+
+    public void RemoveEnum(EnumModel enumModel)
+    {
+        Enums.Remove(enumModel);
         NotifyStateChanged();
     }
 

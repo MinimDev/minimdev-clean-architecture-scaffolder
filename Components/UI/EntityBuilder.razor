@@ -176,6 +176,15 @@
                                         {
                                             <option value="@t">@t</option>
                                         }
+                                        @if (State.Enums.Count > 0)
+                                        {
+                                            <optgroup label="Enums">
+                                                @foreach (var en in State.Enums.Where(x => !string.IsNullOrWhiteSpace(x.Name)))
+                                                {
+                                                    <option value="@en.Name">@en.Name</option>
+                                                }
+                                            </optgroup>
+                                        }
                                         @foreach (var we in State.Entities.Where(x => !string.IsNullOrEmpty(x.EntityName) && x != e))
                                         {
                                             <option value="@we.EntityName">@we.EntityName (Entity)</option>

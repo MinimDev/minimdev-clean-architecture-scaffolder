@@ -93,6 +93,11 @@
 
     <!-- Add Button -->
     <div style="display:flex; gap:6px; padding:0 10px 6px;">
+        <button class="preset-chip" style="flex:1; font-size:10px; padding:4px 6px;" @onclick="() => _showEnumModal = true" title="Manage Domain Enums (Domain/Enums)">
+            🏷️ Enums (@State.Enums.Count)
+        </button>
+    </div>
+    <div style="display:flex; gap:6px; padding:0 10px 6px;">
         <button class="preset-chip" style="flex:1; font-size:10px; padding:4px 6px;" @onclick="ImportSchemaAsync" title="Import entities from .archstudio.json">
             📥 Import JSON
         </button>
@@ -110,9 +115,13 @@
                   OnClose="() => _showNewSolutionModal = false"
                   OnSolutionCreated="HandleNewSolutionCreatedAsync" />
 
+<EnumBuilderModal IsOpen="@_showEnumModal"
+                  OnClose="() => _showEnumModal = false" />
+
 @code {
     private bool _isScanning = false;
     private bool _showNewSolutionModal = false;
+    private bool _showEnumModal = false;
     private string _searchQuery = string.Empty;
 
     private IEnumerable<EntityModel> FilteredEntities =>
@@ -200,7 +209,7 @@
         if (string.IsNullOrEmpty(path)) return;
         try
         {
-            await SchemaStorage.ExportToFileAsync(path, State.RootNamespace, State.Entities);
+            await SchemaStorage.ExportToFileAsync(path, State.RootNamespace, State.Entities, State.Enums);
         }
         catch (Exception ex)
         {
@@ -215,6 +224,11 @@
         try
         {
             var doc = await SchemaStorage.ImportFromFileAsync(path);
+            if (doc.Enums is { Count: > 0 })
+            {
+                State.Enums.Clear();
+                State.Enums.AddRange(doc.Enums);
+            }
             if (doc.Entities.Count > 0)
             {
                 State.LoadExistingEntities(doc.Entities);

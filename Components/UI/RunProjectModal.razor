@@ -1,0 +1,267 @@
+@using ArchStudio.Services
+@inject AppState State
+@inject ProjectRunnerService Runner
+@inject IJSRuntime JS
+@implements IDisposable
+
+@if (IsOpen)
+{
+    <div class="modal-overlay">
+        <div class="modal-box" style="max-width:780px; width:95%;">
+            <div class="modal-header" style="display:flex; justify-content:space-between; align-items:center;">
+                <div style="display:flex; align-items:center; gap:8px;">
+                    <span style="font-size:18px">▶</span>
+                    <span>Run Project — <code style="font-size:12px; color:var(--accent-cyan)">@State.RootNamespace</code></span>
+                </div>
+                <button @onclick="CloseAsync"
+                        style="background:none; border:none; color:var(--text-muted); cursor:pointer; font-size:16px;">✕</button>
+            </div>
+
+            <div class="modal-body" style="max-height:74vh; overflow-y:auto;">
+                <!-- Profile Selector + Global Controls -->
+                <div style="display:flex; gap:10px; align-items:center; flex-wrap:wrap; margin-bottom:12px;">
+                    <div style="display:flex; align-items:center; gap:6px;">
+                        <span style="font-size:11px; color:var(--text-muted); font-weight:700;">Profile:</span>
+                        <select class="form-input" style="width:120px; padding:5px 8px; font-size:12px;" @bind="_profile" disabled="@Runner.IsAnyRunning">
+                            <option value="https">https</option>
+                            <option value="http">http</option>
+                        </select>
+                    </div>
+
+                    <button class="btn-confirm" style="padding:6px 14px; font-size:12px;"
+                            @onclick="StartAllAsync"
+                            disabled="@(string.IsNullOrEmpty(State.WorkspacePath) || Runner.IsAnyRunning)">
+                        ▶ Start All
+                    </button>
+                    <button class="preset-chip" style="padding:6px 14px; font-size:12px; border-color:#f87171; color:#fca5a5;"
+                            @onclick="() => Runner.StopAll()"
+                            disabled="@(!Runner.IsAnyRunning)">
+                        ⏹ Stop All
+                    </button>
+                </div>
+
+                @if (_protocolMismatchWarning != null)
+                {
+                    <div style="padding:8px 12px; border-radius:8px; background:rgba(251,191,36,0.12); border:1px solid #f59e0b; color:#fde68a; font-size:11px; margin-bottom:12px;">
+                        ⚠ @_protocolMismatchWarning
+                    </div>
+                }
+
+                <!-- Service Cards -->
+                <div style="display:grid; grid-template-columns:@(State.HasWebUIProject ? "1fr 1fr" : "1fr"); gap:10px; margin-bottom:12px;">
+                    <!-- WebAPI Card -->
+                    <div style="padding:10px 12px; border-radius:8px; background:var(--bg-surface); border:1px solid var(--border);">
+                        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;">
+                            <strong style="font-size:13px;">⚙️ WebAPI</strong>
+                            <span style="font-size:11px; font-weight:700; color:@GetStateColor(Runner.WebApi.State)">
+                                ● @Runner.WebApi.State
+                            </span>
+                        </div>
+                        <div style="display:flex; gap:6px; flex-wrap:wrap; align-items:center;">
+                            @if (Runner.WebApi.State is RunServiceState.Starting or RunServiceState.Running)
+                            {
+                                <button class="preset-chip" style="font-size:11px; padding:4px 10px; border-color:#f87171; color:#fca5a5;"
+                                        @onclick='() => Runner.Stop("WebAPI")'>⏹ Stop</button>
+                            }
+                            else
+                            {
+                                <button class="preset-chip" style="font-size:11px; padding:4px 10px; border-color:#4ade80; color:#86efac;"
+                                        @onclick='() => StartServiceAsync("WebAPI")'>▶ Start</button>
+                            }
+                            @if (!string.IsNullOrEmpty(Runner.WebApi.ActiveUrl))
+                            {
+                                <button class="preset-chip" style="font-size:11px; padding:4px 10px; color:var(--accent-cyan);"
+                                        @onclick='() => Runner.OpenInBrowser($"{Runner.WebApi.ActiveUrl}/scalar/v1")'>
+                                    📘 Scalar API
+                                </button>
+                                <button class="preset-chip" style="font-size:11px; padding:4px 10px;"
+                                        @onclick='() => Runner.OpenInBrowser($"{Runner.WebApi.ActiveUrl}/health")'>
+                                    ❤️ Health
+                                </button>
+                            }
+                        </div>
+                        @if (!string.IsNullOrEmpty(Runner.WebApi.ActiveUrl))
+                        {
+                            <div style="margin-top:6px; font-family:monospace; font-size:10px; color:var(--text-muted);">
+                                @Runner.WebApi.ActiveUrl
+                            </div>
+                        }
+                    </div>
+
+                    @if (State.HasWebUIProject)
+                    {
+                        <!-- WebUI Card -->
+                        <div style="padding:10px 12px; border-radius:8px; background:var(--bg-surface); border:1px solid var(--border);">
+                            <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;">
+                                <strong style="font-size:13px;">🖥️ WebUI (MudBlazor)</strong>
+                                <span style="font-size:11px; font-weight:700; color:@GetStateColor(Runner.WebUI.State)">
+                                    ● @Runner.WebUI.State
+                                </span>
+                            </div>
+                            <div style="display:flex; gap:6px; flex-wrap:wrap; align-items:center;">
+                                @if (Runner.WebUI.State is RunServiceState.Starting or RunServiceState.Running)
+                                {
+                                    <button class="preset-chip" style="font-size:11px; padding:4px 10px; border-color:#f87171; color:#fca5a5;"
+                                            @onclick='() => Runner.Stop("WebUI")'>⏹ Stop</button>
+                                }
+                                else
+                                {
+                                    <button class="preset-chip" style="font-size:11px; padding:4px 10px; border-color:#4ade80; color:#86efac;"
+                                            @onclick='() => StartServiceAsync("WebUI")'>▶ Start</button>
+                                }
+                                @if (!string.IsNullOrEmpty(Runner.WebUI.ActiveUrl))
+                                {
+                                    <button class="preset-chip" style="font-size:11px; padding:4px 10px; color:var(--accent-cyan);"
+                                            @onclick='() => Runner.OpenInBrowser(Runner.WebUI.ActiveUrl)'>
+                                        🌐 Open WebUI
+                                    </button>
+                                }
+                            </div>
+                            @if (!string.IsNullOrEmpty(Runner.WebUI.ActiveUrl))
+                            {
+                                <div style="margin-top:6px; font-family:monospace; font-size:10px; color:var(--text-muted);">
+                                    @Runner.WebUI.ActiveUrl
+                                </div>
+                            }
+                        </div>
+                    }
+                </div>
+
+                <!-- Live Log Tabs -->
+                <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;">
+                    <div style="display:flex; gap:6px;">
+                        @foreach (var tab in new[] { "All", "WebAPI", "WebUI" })
+                        {
+                            var active = _logFilter == tab;
+                            <button class="preset-chip"
+                                    style="font-size:10px; padding:3px 10px; border-color:@(active ? "var(--accent-bright)" : "var(--border)"); background:@(active ? "var(--accent-glow)" : "transparent");"
+                                    @onclick="() => _logFilter = tab">
+                                @tab
+                            </button>
+                        }
+                    </div>
+                    <div style="display:flex; gap:6px;">
+                        <button class="preset-chip" style="font-size:10px; padding:3px 8px;" @onclick="CopyLogsAsync">
+                            @(_copied ? "✓ Copied" : "📋 Copy")
+                        </button>
+                        <button class="preset-chip" style="font-size:10px; padding:3px 8px;" @onclick="() => Runner.ClearLogs()">
+                            Clear
+                        </button>
+                    </div>
+                </div>
+
+                <div style="background:#0d1117; border:1px solid var(--border); border-radius:6px; padding:8px 10px; height:240px; overflow-y:auto; font-family:monospace; font-size:11px; line-height:1.45;">
+                    @{
+                        var filteredLogs = Runner.GetLogs(_logFilter);
+                    }
+                    @if (filteredLogs.Count == 0)
+                    {
+                        <span style="color:var(--text-muted)">Ready. Choose a profile and click Start All.</span>
+                    }
+                    else
+                    {
+                        @foreach (var entry in filteredLogs)
+                        {
+                            <div style="color:@(entry.IsError ? "#fca5a5" : "#e6edf3"); white-space:pre-wrap; word-break:break-word;">
+                                <span style="color:@(entry.Service == "WebAPI" ? "#60a5fa" : "#a78bfa"); font-weight:700;">[@entry.Service]</span> @entry.Line
+                            </div>
+                        }
+                    }
+                </div>
+            </div>
+
+            <div class="modal-actions">
+                <span style="font-size:11px; color:var(--text-muted); margin-right:auto;">
+                    Tip: Closing this modal keeps services running in the background.
+                </span>
+                <button class="btn-cancel" @onclick="CloseAsync">Close</button>
+            </div>
+        </div>
+    </div>
+}
+
+@code {
+    [Parameter] public bool IsOpen { get; set; }
+    [Parameter] public EventCallback OnClose { get; set; }
+
+    private string _profile = "https";
+    private string _logFilter = "All";
+    private bool _copied = false;
+    private string? _protocolMismatchWarning;
+
+    protected override void OnInitialized()
+    {
+        Runner.OnChanged += HandleRunnerChanged;
+    }
+
+    protected override void OnParametersSet()
+    {
+        CheckProtocolMismatch();
+    }
+
+    private void CheckProtocolMismatch()
+    {
+        _protocolMismatchWarning = null;
+        if (!IsOpen || !State.HasWebUIProject || string.IsNullOrEmpty(State.WorkspacePath) || string.IsNullOrEmpty(State.RootNamespace))
+            return;
+
+        var configuredUrl = Runner.GetConfiguredWebUiApiBaseUrl(State.WorkspacePath, State.RootNamespace);
+        if (!string.IsNullOrEmpty(configuredUrl))
+        {
+            if (_profile == "https" && configuredUrl.StartsWith("http://", StringComparison.OrdinalIgnoreCase))
+            {
+                _protocolMismatchWarning = $"WebUI ApiBaseUrl is '{configuredUrl}' (HTTP) while profile is 'https'. Update appsettings.Development.json to 'https://localhost:7253' to avoid 401/sessionExpired redirect.";
+            }
+            else if (_profile == "http" && configuredUrl.StartsWith("https://", StringComparison.OrdinalIgnoreCase))
+            {
+                _protocolMismatchWarning = $"WebUI ApiBaseUrl is '{configuredUrl}' (HTTPS) while profile is 'http'.";
+            }
+        }
+    }
+
+    private void HandleRunnerChanged()
+    {
+        _ = InvokeAsync(StateHasChanged);
+    }
+
+    private async Task StartAllAsync()
+    {
+        CheckProtocolMismatch();
+        await StartServiceAsync("WebAPI");
+        if (State.HasWebUIProject)
+            await StartServiceAsync("WebUI");
+    }
+
+    private async Task StartServiceAsync(string service)
+    {
+        if (string.IsNullOrEmpty(State.WorkspacePath) || string.IsNullOrEmpty(State.RootNamespace))
+            return;
+        await Runner.StartAsync(State.WorkspacePath, State.RootNamespace, service, _profile);
+    }
+
+    private static string GetStateColor(RunServiceState state) => state switch
+    {
+        RunServiceState.Running => "#4ade80",
+        RunServiceState.Starting => "#facc15",
+        RunServiceState.Error => "#f87171",
+        _ => "#94a3b8"
+    };
+
+    private async Task CopyLogsAsync()
+    {
+        try
+        {
+            var text = string.Join(Environment.NewLine, Runner.GetLogs(_logFilter).Select(l => $"[{l.Service}] {l.Line}"));
+            await JS.InvokeVoidAsync("navigator.clipboard.writeText", text);
+            _copied = true;
+        }
+        catch { }
+    }
+
+    private Task CloseAsync() => OnClose.InvokeAsync();
+
+    public void Dispose()
+    {
+        Runner.OnChanged -= HandleRunnerChanged;
+    }
+}

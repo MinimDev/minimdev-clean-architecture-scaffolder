@@ -13,7 +13,7 @@ public class TemplateEngine
         _templateBasePath = Path.Combine(AppContext.BaseDirectory, "Templates");
     }
 
-    public async Task<string> RenderAsync(string templateRelativePath, EntityModel entity, string rootNamespace, ScaffoldOptions options)
+    public async Task<string> RenderAsync(string templateRelativePath, EntityModel entity, string rootNamespace, ScaffoldOptions options, IEnumerable<EnumModel>? enums = null)
     {
         var fullPath = Path.Combine(_templateBasePath, templateRelativePath);
         var templateText = await File.ReadAllTextAsync(fullPath);
@@ -49,6 +49,27 @@ public class TemplateEngine
         scriptObject.Add("usings", entity.Usings);
         scriptObject.Add("has_custom_types", entity.HasCustomTypes);
         scriptObject.Add("opts", options);
+        scriptObject.Add("enum_names", (enums ?? Enumerable.Empty<EnumModel>()).Select(e => e.Name).ToList());
+
+        var context = new TemplateContext();
+        context.PushGlobal(scriptObject);
+
+        return await template.RenderAsync(context);
+    }
+
+    public async Task<string> RenderEnumAsync(EnumModel enumModel, string rootNamespace)
+    {
+        var fullPath = Path.Combine(_templateBasePath, "Domain", "Enum.sbn");
+        var templateText = await File.ReadAllTextAsync(fullPath);
+
+        var template = Template.Parse(templateText);
+        if (template.HasErrors)
+            throw new InvalidOperationException($"Template error in 'Domain/Enum.sbn': {string.Join(", ", template.Messages)}");
+
+        var scriptObject = new ScriptObject();
+        scriptObject.Add("root_namespace", rootNamespace);
+        scriptObject.Add("enum_name", enumModel.Name.Trim());
+        scriptObject.Add("members", enumModel.Members.Where(m => !string.IsNullOrWhiteSpace(m.Name)).ToList());
 
         var context = new TemplateContext();
         context.PushGlobal(scriptObject);

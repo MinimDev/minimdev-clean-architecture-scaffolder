@@ -8,7 +8,8 @@ public record EntitySchemaDocument(
     int SchemaVersion,
     string? RootNamespace,
     DateTime ExportedAtUtc,
-    List<EntityModel> Entities);
+    List<EntityModel> Entities,
+    List<EnumModel>? Enums = null);
 
 public class SchemaStorageService
 {
@@ -20,13 +21,14 @@ public class SchemaStorageService
         DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull
     };
 
-    public async Task ExportToFileAsync(string filePath, string? rootNamespace, IEnumerable<EntityModel> entities)
+    public async Task ExportToFileAsync(string filePath, string? rootNamespace, IEnumerable<EntityModel> entities, IEnumerable<EnumModel>? enums = null)
     {
         var doc = new EntitySchemaDocument(
-            SchemaVersion: 1,
+            SchemaVersion: 2,
             RootNamespace: rootNamespace,
             ExportedAtUtc: DateTime.UtcNow,
-            Entities: entities.ToList());
+            Entities: entities.ToList(),
+            Enums: enums?.ToList());
 
         var json = JsonSerializer.Serialize(doc, JsonOptions);
         await File.WriteAllTextAsync(filePath, json, System.Text.Encoding.UTF8);

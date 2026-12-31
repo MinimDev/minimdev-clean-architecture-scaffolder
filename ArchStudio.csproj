@@ -19,9 +19,9 @@
         <!-- App metadata -->
         <ApplicationTitle>MinimDevArchStudio</ApplicationTitle>
         <ApplicationId>com.minimdev.archstudio</ApplicationId>
-        <Version>1.1.0</Version>
-        <ApplicationDisplayVersion>1.1.0</ApplicationDisplayVersion>
-        <ApplicationVersion>2</ApplicationVersion>
+        <Version>1.2.0</Version>
+        <ApplicationDisplayVersion>1.2.0</ApplicationDisplayVersion>
+        <ApplicationVersion>3</ApplicationVersion>
         <Authors>Minimdev</Authors>
         <Company>Minimdev</Company>
         <Description>Desktop Clean Architecture &amp; CQRS Scaffolder for Minimdev.CleanArchitecture.Template (.NET 10 MAUI Blazor Hybrid).</Description>

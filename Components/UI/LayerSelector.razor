@@ -3,6 +3,7 @@
 @inject AppState State
 @inject CodeGenerator Generator
 @inject FileManager FileManager
+@inject SolutionBuildService BuildService
 @inject IJSRuntime JS
 @implements IDisposable
 
@@ -227,7 +228,7 @@
                     <span class="accordion-arrow">@(_expandPostScaffold ? "▼" : "▶")</span>
                     <span class="layer-group-title">🛠 Post-Scaffold Actions</span>
                 </div>
-                <span class="layer-count-badge">@PostScaffoldActiveCount/2</span>
+                <span class="layer-count-badge">@PostScaffoldActiveCount/3</span>
             </div>
             @if (_expandPostScaffold)
             {
@@ -242,27 +243,81 @@
                         <label for="chk-injectdb">Inject DbSet&lt;T&gt;</label>
                         <span class="layer-file" style="color:var(--accent-orange)">(Roslyn)</span>
                     </div>
+                    <div class="layer-item">
+                        <input type="checkbox" id="chk-autobuild" @bind="_autoBuildAfterScaffold" />
+                        <label for="chk-autobuild">Auto-build &amp; Verify</label>
+                        <span class="layer-file" style="color:var(--accent-cyan)">(dotnet build)</span>
+                    </div>
                 </div>
             }
         </div>
     </div>
 
-    <!-- Scaffold Action Button -->
-    <button class="scaffold-btn"
-            @onclick="RequestScaffold"
-            disabled="@(_isRunning || State.ActiveEntity is null
-                       || string.IsNullOrWhiteSpace(State.ActiveEntity.EntityName)
-                       || string.IsNullOrEmpty(State.WorkspacePath)
-                       || !State.ActiveEntity.Properties.Any())">
-        @if (_isRunning)
-        {
-            <span>⏳ Running...</span>
-        }
-        else
-        {
-            <span>⚡ Run Scaffold</span>
-        }
-    </button>
+    <!-- Scaffold + Build Action Buttons -->
+    <div style="display:flex; gap:6px; padding:0 14px 8px;">
+        <button class="scaffold-btn" style="flex:1; margin:0;"
+                @onclick="RequestScaffold"
+                disabled="@(_isRunning || _isBuilding || State.ActiveEntity is null
+                           || string.IsNullOrWhiteSpace(State.ActiveEntity.EntityName)
+                           || string.IsNullOrEmpty(State.WorkspacePath)
+                           || !State.ActiveEntity.Properties.Any())">
+            @if (_isRunning)
+            {
+                <span>⏳ Running...</span>
+            }
+            else
+            {
+                <span>⚡ Run Scaffold</span>
+            }
+        </button>
+        <button class="preset-chip"
+                style="padding:0 12px; font-size:11px; font-weight:700; white-space:nowrap; border-color:var(--accent-cyan); color:var(--accent-cyan);"
+                title="Run dotnet build on the target workspace to verify generated code"
+                @onclick="RunBuildVerifyAsync"
+                disabled="@(_isRunning || _isBuilding || string.IsNullOrEmpty(State.WorkspacePath))">
+            @(_isBuilding ? "⏳ Building..." : "🔨 Build")
+        </button>
+    </div>
+
+    @if (State.Entities.Count > 1)
+    {
+        <div style="padding:0 14px 8px;">
+            <button class="preset-chip"
+                    style="width:100%; padding:5px 10px; font-size:11px; font-weight:700;"
+                    title="Batch scaffold multiple entities in FK dependency order"
+                    @onclick="() => _showBatchModal = true"
+                    disabled="@(_isRunning || _isBuilding || string.IsNullOrEmpty(State.WorkspacePath))">
+                📦 Batch Scaffold All (@State.Entities.Count)
+            </button>
+        </div>
+    }
+
+    @if (_lastErrors.Count > 0)
+    {
+        <div style="margin:0 14px 6px; padding:8px 10px; border-radius:8px; background:rgba(248,113,113,0.12); border:1px solid #f87171; color:#fca5a5; font-size:11px;">
+            <div style="display:flex; justify-content:space-between; align-items:center; gap:6px; margin-bottom:4px;">
+                <strong>⚠ @_lastErrors.Count issue(s) detected</strong>
+                <div style="display:flex; gap:6px;">
+                    <button @onclick="CopyErrorsAsync"
+                            style="background:none; border:1px solid #f87171; border-radius:4px; color:#fecaca; cursor:pointer; font-size:10px; padding:1px 6px;">
+                        @(_copiedErrors ? "✓ Copied" : "📋 Copy")
+                    </button>
+                    <button @onclick="() => _lastErrors.Clear()"
+                            style="background:none; border:none; color:#fca5a5; cursor:pointer; font-size:11px;">✕</button>
+                </div>
+            </div>
+            <div style="max-height:76px; overflow-y:auto; font-family:monospace; font-size:10px; line-height:1.35; color:#fee2e2;">
+                @foreach (var err in _lastErrors.Take(8))
+                {
+                    <div style="white-space:nowrap; overflow:hidden; text-overflow:ellipsis;" title="@err">• @err</div>
+                }
+                @if (_lastErrors.Count > 8)
+                {
+                    <div style="opacity:0.8;">... and @(_lastErrors.Count - 8) more (see Terminal Log or click Copy)</div>
+                }
+            </div>
+        </div>
+    }
 
     <!-- Terminal Log -->
     <div style="padding:6px 14px;border-top:1px solid var(--border);flex-shrink:0;display:flex;align-items:center;justify-content:space-between">
@@ -311,12 +366,23 @@
                       OnCancel="CancelScaffold"
                       OnConfirm="ConfirmScaffoldAsync" />
 
+<BatchScaffoldModal IsOpen="@_showBatchModal"
+                    Options="@_opts"
+                    OverwriteExisting="@_overwriteExisting"
+                    OnClose="() => _showBatchModal = false"
+                    OnCompleted="HandleBatchCompletedAsync" />
+
 @code {
     private ScaffoldOptions _opts = new();
     private bool _isRunning = false;
+    private bool _isBuilding = false;
     private bool _showConfirmModal = false;
+    private bool _showBatchModal = false;
     private bool _overwriteExisting = true;
+    private bool _autoBuildAfterScaffold = false;
+    private bool _copiedErrors = false;
     private List<ScaffoldPreviewItem> _previewItems = new();
+    private List<string> _lastErrors = new();
     private List<LogEntry> _logs = new();
 
     private bool _expandDomain = true;
@@ -344,7 +410,7 @@
                                     (_opts.GenerateWebUIPages ? 1 : 0) +
                                     (_opts.InjectWebUIDependencies ? 1 : 0) +
                                     (_opts.InjectNavMenu ? 1 : 0);
-    private int PostScaffoldActiveCount => (_overwriteExisting ? 1 : 0) + (_opts.InjectDbContext ? 1 : 0);
+    private int PostScaffoldActiveCount => (_overwriteExisting ? 1 : 0) + (_opts.InjectDbContext ? 1 : 0) + (_autoBuildAfterScaffold ? 1 : 0);
     private int TotalActiveCount => DomainActiveCount + AppActiveCount + PersistenceActiveCount + WebApiActiveCount + WebUiActiveCount + (_opts.GenerateUnitTests ? 1 : 0);
 
     private string? _lastCheckedWorkspace;
@@ -459,7 +525,8 @@
             State.RootNamespace ?? "MyProject",
             State.ActiveEntity,
             _opts,
-            _overwriteExisting);
+            _overwriteExisting,
+            State.Enums);
         _showConfirmModal = true;
         StateHasChanged();
     }
@@ -477,6 +544,8 @@
 
         _isRunning = true;
         _isTerminalExpanded = true;
+        _lastErrors.Clear();
+        _copiedErrors = false;
         _logs.Add(new("▶", $"Scaffolding '{State.ActiveEntity.EntityName}'...", "log-info"));
         StateHasChanged();
 
@@ -485,22 +554,108 @@
             State.RootNamespace ?? "MyProject",
             State.ActiveEntity,
             _opts,
-            _overwriteExisting))
+            _overwriteExisting,
+            State.Enums))
         {
             if (result.Success)
                 _logs.Add(new("✓", result.RelativePath, "log-success"));
             else if (result.Error?.Contains("skipped") == true)
                 _logs.Add(new("⚠", $"{result.RelativePath} — {result.Error}", "log-skip"));
             else
-                _logs.Add(new("✗", $"{result.RelativePath} — {result.Error}", "log-error"));
+            {
+                var errMsg = $"{result.RelativePath} — {result.Error}";
+                _lastErrors.Add(errMsg);
+                _logs.Add(new("✗", errMsg, "log-error"));
+            }
 
             StateHasChanged();
-            await Task.Delay(40); // smooth streaming effect
+            await Task.Delay(30); // smooth streaming effect
         }
 
-        _logs.Add(new("✅", "Done!", "log-success"));
+        _logs.Add(new(_lastErrors.Count == 0 ? "✅" : "⚠",
+            _lastErrors.Count == 0 ? "Done!" : $"Done with {_lastErrors.Count} error(s).",
+            _lastErrors.Count == 0 ? "log-success" : "log-error"));
         _isRunning = false;
         StateHasChanged();
+
+        if (_autoBuildAfterScaffold && _lastErrors.Count == 0)
+        {
+            await RunBuildVerifyAsync();
+        }
+    }
+
+    private async Task RunBuildVerifyAsync()
+    {
+        if (string.IsNullOrEmpty(State.WorkspacePath) || _isBuilding) return;
+
+        _isBuilding = true;
+        _isTerminalExpanded = true;
+        _copiedErrors = false;
+        _logs.Add(new("🔨", "Running dotnet build verification...", "log-info"));
+        StateHasChanged();
+
+        var result = await BuildService.BuildWorkspaceAsync(State.WorkspacePath, line =>
+        {
+            _ = InvokeAsync(() =>
+            {
+                if (string.IsNullOrWhiteSpace(line)) return;
+                var css = line.Contains(": error ", StringComparison.OrdinalIgnoreCase)
+                    ? "log-error"
+                    : line.Contains(": warning ", StringComparison.OrdinalIgnoreCase)
+                        ? "log-skip"
+                        : "log-info";
+                var icon = css == "log-error" ? "✗" : css == "log-skip" ? "⚠" : "•";
+                _logs.Add(new(icon, line.Trim(), css));
+                StateHasChanged();
+            });
+        });
+
+        if (result.Success)
+        {
+            _logs.Add(new("✅", $"Build succeeded ({result.WarningCount} warning(s), 0 error(s)).", "log-success"));
+        }
+        else
+        {
+            foreach (var err in result.Errors)
+            {
+                if (!_lastErrors.Contains(err))
+                    _lastErrors.Add(err);
+            }
+            _logs.Add(new("❌", $"Build failed ({result.ErrorCount} error(s), {result.WarningCount} warning(s)).", "log-error"));
+        }
+
+        _isBuilding = false;
+        StateHasChanged();
+    }
+
+    private async Task HandleBatchCompletedAsync(List<string> errors)
+    {
+        _isTerminalExpanded = true;
+        if (errors.Count > 0)
+        {
+            _lastErrors = errors.ToList();
+            foreach (var err in errors)
+                _logs.Add(new("✗", err, "log-error"));
+            _logs.Add(new("⚠", $"Batch scaffold finished with {errors.Count} error(s).", "log-error"));
+        }
+        else
+        {
+            _lastErrors.Clear();
+            _logs.Add(new("✅", "Batch scaffold completed successfully!", "log-success"));
+            if (_autoBuildAfterScaffold)
+                await RunBuildVerifyAsync();
+        }
+        StateHasChanged();
+    }
+
+    private async Task CopyErrorsAsync()
+    {
+        try
+        {
+            await JS.InvokeVoidAsync("navigator.clipboard.writeText", string.Join(Environment.NewLine, _lastErrors));
+            _copiedErrors = true;
+        }
+        catch { }
     }
 
     private record LogEntry(string Icon, string Message, string CssClass);

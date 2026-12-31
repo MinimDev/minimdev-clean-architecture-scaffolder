@@ -1,0 +1,166 @@
+@using ArchStudio.Models
+@using ArchStudio.Services
+@inject AppState State
+@inject TemplateEngine Engine
+@inject FileManager FileManager
+
+@if (IsOpen)
+{
+    <div class="modal-overlay">
+        <div class="modal-box" style="max-width:700px; width:94%;">
+            <div class="modal-header" style="display:flex; justify-content:space-between; align-items:center;">
+                <div>
+                    <span style="font-size:18px">🏷️</span> Enum Builder (<code>Domain/Enums</code>)
+                </div>
+                <button @onclick="CloseAsync"
+                        style="background:none; border:none; color:var(--text-muted); cursor:pointer; font-size:16px;">✕</button>
+            </div>
+
+            <div class="modal-body" style="max-height:72vh; overflow-y:auto;">
+                <div style="display:grid; grid-template-columns:200px 1fr; gap:12px; min-height:260px;">
+                    <!-- Left: Enum List -->
+                    <div style="border-right:1px solid var(--border); padding-right:10px; display:flex; flex-direction:column; gap:6px;">
+                        <button class="preset-chip" style="padding:5px 8px; font-size:11px; font-weight:700;" @onclick="CreateNewEnum">
+                            ＋ New Enum
+                        </button>
+
+                        @if (State.Enums.Count == 0)
+                        {
+                            <div style="font-size:11px; color:var(--text-muted); padding:10px 4px; text-align:center;">
+                                No enums yet.
+                            </div>
+                        }
+                        else
+                        {
+                            @foreach (var item in State.Enums)
+                            {
+                                var isActive = _activeEnum == item;
+                                <div style="display:flex; align-items:center; gap:4px; padding:5px 8px; border-radius:6px; cursor:pointer; font-size:12px; background:@(isActive ? "var(--accent-glow)" : "transparent"); border:1px solid @(isActive ? "var(--accent-bright)" : "transparent");"
+                                     @onclick="() => _activeEnum = item">
+                                    <span style="flex:1; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">@item.Name</span>
+                                    <button @onclick:stopPropagation="true" @onclick="() => DeleteEnum(item)"
+                                            style="background:none; border:none; color:var(--text-muted); cursor:pointer; font-size:11px;">✕</button>
+                                </div>
+                            }
+                        }
+                    </div>
+
+                    <!-- Right: Active Enum Editor -->
+                    <div>
+                        @if (_activeEnum is null)
+                        {
+                            <div style="color:var(--text-muted); font-size:12px; padding:24px; text-align:center;">
+                                Select or create an enum on the left to edit its members.
+                            </div>
+                        }
+                        else
+                        {
+                            <div class="form-group" style="margin-bottom:10px;">
+                                <label class="form-label">Enum Name (PascalCase)</label>
+                                <input class="form-input" @bind="_activeEnum.Name" @bind:event="oninput" placeholder="e.g. WarehouseStatus" />
+                            </div>
+
+                            <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;">
+                                <label class="form-label" style="margin:0;">Members (@_activeEnum.Members.Count)</label>
+                                <button class="preset-chip" style="font-size:10px; padding:2px 8px;" @onclick="AddMember">＋ Add Member</button>
+                            </div>
+
+                            <div style="display:flex; flex-direction:column; gap:6px; max-height:200px; overflow-y:auto;">
+                                @foreach (var member in _activeEnum.Members)
+                                {
+                                    <div style="display:flex; gap:6px; align-items:center;">
+                                        <input class="form-input" style="flex:1; padding:5px 8px; font-size:12px;" @bind="member.Name" placeholder="MemberName" />
+                                        <input class="form-input" type="number" style="width:80px; padding:5px 8px; font-size:12px;" @bind="member.Value" placeholder="auto" />
+                                        <button @onclick="() => _activeEnum.Members.Remove(member)"
+                                                style="background:none; border:none; color:#f87171; cursor:pointer; font-size:13px;">✕</button>
+                                    </div>
+                                }
+                            </div>
+                        }
+                    </div>
+                </div>
+
+                @if (!string.IsNullOrEmpty(_statusMessage))
+                {
+                    <div style="margin-top:10px; padding:8px 10px; border-radius:6px; font-size:12px; background:rgba(255,255,255,0.04); color:@(_isError ? "#fca5a5" : "#86efac");">
+                        @_statusMessage
+                    </div>
+                }
+            </div>
+
+            <div class="modal-actions">
+                <button class="btn-cancel" @onclick="CloseAsync">Close</button>
+                <button class="btn-confirm"
+                        @onclick="GenerateEnumsAsync"
+                        disabled="@(State.Enums.Count == 0 || string.IsNullOrEmpty(State.WorkspacePath))">
+                    ⚡ Generate Enum Files
+                </button>
+            </div>
+        </div>
+    </div>
+}
+
+@code {
+    [Parameter] public bool IsOpen { get; set; }
+    [Parameter] public EventCallback OnClose { get; set; }
+
+    private EnumModel? _activeEnum;
+    private string? _statusMessage;
+    private bool _isError = false;
+
+    protected override void OnParametersSet()
+    {
+        if (IsOpen && _activeEnum is null)
+            _activeEnum = State.Enums.FirstOrDefault();
+    }
+
+    private void CreateNewEnum()
+    {
+        _activeEnum = State.AddEnum();
+        _statusMessage = null;
+    }
+
+    private void DeleteEnum(EnumModel item)
+    {
+        State.RemoveEnum(item);
+        if (_activeEnum == item)
+            _activeEnum = State.Enums.FirstOrDefault();
+    }
+
+    private void AddMember()
+    {
+        if (_activeEnum is null) return;
+        var nextVal = _activeEnum.Members.Count == 0
+            ? 0
+            : (_activeEnum.Members.Max(m => m.Value) ?? (_activeEnum.Members.Count - 1)) + 1;
+        _activeEnum.Members.Add(new EnumMemberModel { Name = $"Value{nextVal}", Value = nextVal });
+    }
+
+    private async Task GenerateEnumsAsync()
+    {
+        if (string.IsNullOrEmpty(State.WorkspacePath) || string.IsNullOrEmpty(State.RootNamespace))
+            return;
+
+        int count = 0;
+        try
+        {
+            foreach (var enumModel in State.Enums.Where(e => !string.IsNullOrWhiteSpace(e.Name)))
+            {
+                var content = await Engine.RenderEnumAsync(enumModel, State.RootNamespace);
+                var relPath = $"src/Core/{State.RootNamespace}.Domain/Enums/{enumModel.Name.Trim()}.cs";
+                await FileManager.WriteFileAsync(State.WorkspacePath, relPath, content);
+                count++;
+            }
+            _isError = false;
+            _statusMessage = $"✅ Generated {count} enum file(s) under Domain/Enums.";
+            State.NotifyStateChanged();
+        }
+        catch (Exception ex)
+        {
+            _isError = true;
+            _statusMessage = $"❌ Error: {ex.Message}";
+        }
+    }
+
+    private Task CloseAsync() => OnClose.InvokeAsync();
+}

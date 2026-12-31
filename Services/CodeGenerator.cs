@@ -30,12 +30,53 @@ public class CodeGenerator
         _fileManager = fileManager;
     }
 
+    public (List<EntityModel> Sorted, bool HasCircularDependency) SortByForeignKeyDependencies(IEnumerable<EntityModel> entities)
+    {
+        var list = entities
+            .Where(e => !string.IsNullOrWhiteSpace(e.EntityName))
+            .ToList();
+
+        var byName = list.ToDictionary(e => e.EntityName, StringComparer.OrdinalIgnoreCase);
+        var state = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase); // 0=unvisited, 1=visiting, 2=visited
+        var result = new List<EntityModel>();
+        bool hasCycle = false;
+
+        void Visit(EntityModel entity)
+        {
+            if (state.TryGetValue(entity.EntityName, out var s))
+            {
+                if (s == 1) hasCycle = true;
+                return;
+            }
+
+            state[entity.EntityName] = 1;
+
+            foreach (var prop in entity.Properties.Where(p => p.IsNavigationProperty && !p.DataType.Contains("<")))
+            {
+                var targetName = prop.DataType.TrimEnd('?');
+                if (byName.TryGetValue(targetName, out var dep) && !string.Equals(dep.EntityName, entity.EntityName, StringComparison.OrdinalIgnoreCase))
+                {
+                    Visit(dep);
+                }
+            }
+
+            state[entity.EntityName] = 2;
+            result.Add(entity);
+        }
+
+        foreach (var e in list)
+            Visit(e);
+
+        return (result, hasCycle);
+    }
+
     public async Task<List<ScaffoldPreviewItem>> GeneratePreviewAsync(
         string workspacePath,
         string rootNamespace,
         EntityModel entity,
         ScaffoldOptions options,
-        bool overwriteExisting = false)
+        bool overwriteExisting = false,
+        IEnumerable<EnumModel>? enums = null)
     {
         var items = new List<ScaffoldPreviewItem>();
         bool hasWebUIProject = Directory.Exists(
@@ -55,7 +96,7 @@ public class CodeGenerator
             string rendered;
             try
             {
-                rendered = await _engine.RenderAsync(templatePath, entity, rootNamespace, options);
+                rendered = await _engine.RenderAsync(templatePath, entity, rootNamespace, options, enums);
             }
             catch (Exception ex)
             {
@@ -127,7 +168,8 @@ public class CodeGenerator
         string rootNamespace,
         EntityModel entity,
         ScaffoldOptions options,
-        bool overwriteExisting = false)
+        bool overwriteExisting = false,
+        IEnumerable<EnumModel>? enums = null)
     {
         bool hasWebUIProject = Directory.Exists(
             Path.Combine(workspacePath, "src", "Presentation", $"{rootNamespace}.WebUI"));
@@ -147,7 +189,7 @@ public class CodeGenerator
             string? templateError = null;
             try
             {
-                content = await _engine.RenderAsync(templatePath, entity, rootNamespace, options);
+                content = await _engine.RenderAsync(templatePath, entity, rootNamespace, options, enums);
             }
             catch (Exception ex)
             {

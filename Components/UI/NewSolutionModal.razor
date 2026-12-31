@@ -1,4 +1,6 @@
 @using System.Diagnostics
+@using System.Text.Json
+@using System.Text.Json.Nodes
 @using ArchStudio.Services
 @inject WindowsFolderPicker FolderPicker
 
@@ -37,6 +39,17 @@
                         <button class="preset-chip" style="padding:6px 12px;" @onclick="BrowseParentFolderAsync" type="button">📁 Browse</button>
                     </div>
                 </div>
+
+                @if (_useWebUI)
+                {
+                    <div class="form-group" style="margin-bottom:12px;">
+                        <label class="form-label">Default Dev Protocol (syncs WebUI <code>ApiBaseUrl</code>)</label>
+                        <select class="form-input" @bind="_devProtocol">
+                            <option value="https">HTTPS (https://localhost:7253 — recommended for Visual Studio)</option>
+                            <option value="http">HTTP (http://localhost:5136)</option>
+                        </select>
+                    </div>
+                }
 
                 <div style="font-size:11px; font-weight:700; text-transform:uppercase; letter-spacing:.06em; color:var(--text-muted); margin-bottom:6px;">
                     Modular Features
@@ -107,6 +120,7 @@
     private string _projectName = "MyCompany.CleanApp";
     private string _parentFolder = string.Empty;
     private string _database = "sqlserver";
+    private string _devProtocol = "https";
     private bool _useWebUI = true;
     private bool _includeSample = false;
     private bool _useMessaging = true;
@@ -200,6 +214,11 @@
                 return;
             }
 
+            if (_useWebUI)
+            {
+                await SyncWebUiApiBaseUrlAsync(outputDir, name);
+            }
+
             _statusMessage = null;
             await OnSolutionCreated.InvokeAsync(outputDir);
         }
@@ -212,6 +231,35 @@
         {
             _isCreating = false;
             StateHasChanged();
+        }
+    }
+
+    private async Task SyncWebUiApiBaseUrlAsync(string outputDir, string solutionName)
+    {
+        try
+        {
+            var devSettingsPath = Path.Combine(outputDir, "src", "Presentation", $"{solutionName}.WebUI", "appsettings.Development.json");
+            var apiUrl = _devProtocol == "https" ? "https://localhost:7253" : "http://localhost:5136";
+
+            JsonObject root;
+            if (File.Exists(devSettingsPath))
+            {
+                var existing = await File.ReadAllTextAsync(devSettingsPath);
+                root = JsonNode.Parse(existing) as JsonObject ?? new JsonObject();
+            }
+            else
+            {
+                root = new JsonObject();
+            }
+
+            root["ApiBaseUrl"] = apiUrl;
+            var json = root.ToJsonString(new JsonSerializerOptions { WriteIndented = true });
+            Directory.CreateDirectory(Path.GetDirectoryName(devSettingsPath)!);
+            await File.WriteAllTextAsync(devSettingsPath, json);
+        }
+        catch
+        {
+            // Non-fatal: solution was created successfully
         }
     }
 

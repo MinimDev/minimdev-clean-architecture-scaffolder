@@ -16,6 +16,13 @@
             <MudNumericField T="{{ prop.data_type }}" Label="{{ prop.name }}" Variant="Variant.Outlined" {{ if prop.is_required }}Required="true"{{ end }} @bind-Value="Command.{{ prop.name }}" Class="mb-4" />
     {{~ else if prop.data_type == "bool" ~}}
             <MudCheckBox T="bool" Label="{{ prop.name }}" @bind-Value="Command.{{ prop.name }}" Class="mb-4" />
+    {{~ else if enum_names | array.contains prop.data_type ~}}
+            <MudSelect T="{{ prop.data_type }}{{ if prop.is_nullable }}?{{ end }}" Label="{{ prop.name }}" Variant="Variant.Outlined" @bind-Value="Command.{{ prop.name }}" Class="mb-4">
+                @foreach (var val in Enum.GetValues<{{ prop.data_type }}>())
+                {
+                    <MudSelectItem Value="@val">@val</MudSelectItem>
+                }
+            </MudSelect>
     {{~ else ~}}
             <MudTextField T="{{ prop.data_type }}{{ if prop.is_nullable }}?{{ end }}" Label="{{ prop.name }}" Variant="Variant.Outlined" @bind-Value="Command.{{ prop.name }}" Class="mb-4" />
     {{~ end ~}}

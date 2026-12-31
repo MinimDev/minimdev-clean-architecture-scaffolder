@@ -1,6 +1,7 @@
 @inherits LayoutComponentBase
 @inject AppState State
 @inject AppUpdateService UpdateService
+@inject ProjectRunnerService Runner
 @implements IDisposable
 
 <div class="app-shell" data-theme="@_theme">
@@ -43,6 +44,14 @@
         }
 
         <button class="theme-toggle-btn"
+                style="@(Runner.IsAnyRunning ? "border-color:#4ade80; color:#86efac;" : "")"
+                @onclick="() => _showRunModal = true"
+                disabled="@(string.IsNullOrEmpty(State.WorkspacePath))"
+                title="Run WebAPI & WebUI from ArchStudio">
+            @(Runner.IsAnyRunning ? "🟢 Running" : "▶ Run")
+        </button>
+
+        <button class="theme-toggle-btn"
                 @onclick="() => _showMigrationsModal = true"
                 disabled="@(string.IsNullOrEmpty(State.WorkspacePath))"
                 title="EF Core Database Migrations Helper">
@@ -71,9 +80,13 @@
 <MigrationHelperModal IsOpen="@_showMigrationsModal"
                       OnClose="() => _showMigrationsModal = false" />
 
+<RunProjectModal IsOpen="@_showRunModal"
+                 OnClose="() => _showRunModal = false" />
+
 @code {
     private string _theme = "dark";
     private bool _showMigrationsModal = false;
+    private bool _showRunModal = false;
     private bool _isCheckingUpdate = false;
     private bool _hasUpdate = false;
     private bool _isUpdating = false;
@@ -85,7 +98,10 @@
     {
         _theme = Microsoft.Maui.Storage.Preferences.Default.Get("AppTheme", "dark");
         State.OnStateChanged += StateHasChanged;
+        Runner.OnChanged += HandleRunnerChanged;
     }
+
+    private void HandleRunnerChanged() => _ = InvokeAsync(StateHasChanged);
 
     private async Task CheckUpdateAsync()
     {
@@ -136,5 +152,6 @@
     public void Dispose()
     {
         State.OnStateChanged -= StateHasChanged;
+        Runner.OnChanged -= HandleRunnerChanged;
     }
 }

@@ -1,0 +1,177 @@
+@using ArchStudio.Models
+@using ArchStudio.Services
+@inject AppState State
+@inject CodeGenerator Generator
+
+@if (IsOpen)
+{
+    <div class="modal-overlay">
+        <div class="modal-box" style="max-width:600px; width:94%;">
+            <div class="modal-header" style="display:flex; justify-content:space-between; align-items:center;">
+                <div>
+                    <span style="font-size:18px">⚡</span> Batch Scaffold (Multi-Entity)
+                </div>
+                <button @onclick="CloseAsync" disabled="@_isRunning"
+                        style="background:none; border:none; color:var(--text-muted); cursor:pointer; font-size:16px;">✕</button>
+            </div>
+
+            <div class="modal-body" style="max-height:70vh; overflow-y:auto;">
+                @if (_hasCycle)
+                {
+                    <div style="padding:8px 10px; border-radius:6px; background:rgba(251,191,36,0.12); border:1px solid #f59e0b; color:#fde68a; font-size:11px; margin-bottom:10px;">
+                        ⚠ Circular FK dependency detected. Generation will proceed in best-effort order.
+                    </div>
+                }
+
+                <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;">
+                    <span style="font-size:11px; color:var(--text-muted);">
+                        Sorted in FK dependency order (@_selected.Count selected):
+                    </span>
+                    <div style="display:flex; gap:6px;">
+                        <button class="preset-chip" style="font-size:10px; padding:2px 8px;" @onclick="SelectAllNew" disabled="@_isRunning">Drafts</button>
+                        <button class="preset-chip" style="font-size:10px; padding:2px 8px;" @onclick="SelectAll" disabled="@_isRunning">All</button>
+                        <button class="preset-chip" style="font-size:10px; padding:2px 8px;" @onclick="() => _selected.Clear()" disabled="@_isRunning">None</button>
+                    </div>
+                </div>
+
+                <div style="display:flex; flex-direction:column; gap:6px; margin-bottom:12px;">
+                    @for (int i = 0; i < _orderedEntities.Count; i++)
+                    {
+                        var entity = _orderedEntities[i];
+                        var index = i + 1;
+                        var isChecked = _selected.Contains(entity.EntityName);
+                        <label style="display:flex; align-items:center; gap:8px; padding:7px 10px; border-radius:6px; background:var(--bg-surface); border:1px solid var(--border); cursor:pointer; font-size:12px;">
+                            <input type="checkbox" checked="@isChecked" disabled="@_isRunning"
+                                   @onchange="e => ToggleEntity(entity.EntityName, (bool)(e.Value ?? false))" />
+                            <span style="color:var(--text-muted); font-family:monospace; font-size:11px;">#@index</span>
+                            <strong style="flex:1;">@entity.EntityName</strong>
+                            <span style="font-size:10px; color:var(--text-muted);">@entity.Properties.Count props</span>
+                            @if (entity.IsFromWorkspace)
+                            {
+                                <span class="badge-source badge-workspace">WS</span>
+                            }
+                            else
+                            {
+                                <span class="badge-source badge-draft">NEW</span>
+                            }
+                        </label>
+                    }
+                </div>
+
+                @if (_progressLogs.Count > 0)
+                {
+                    <div style="background:#0d1117; border:1px solid var(--border); border-radius:6px; padding:8px 10px; max-height:150px; overflow-y:auto; font-family:monospace; font-size:11px; line-height:1.45;">
+                        @foreach (var log in _progressLogs)
+                        {
+                            <div style="color:@(log.IsError ? "#fca5a5" : "#86efac")">@log.Message</div>
+                        }
+                    </div>
+                }
+            </div>
+
+            <div class="modal-actions">
+                <button class="btn-cancel" @onclick="CloseAsync" disabled="@_isRunning">Close</button>
+                <button class="btn-confirm" @onclick="RunBatchAsync"
+                        disabled="@(_isRunning || _selected.Count == 0 || string.IsNullOrEmpty(State.WorkspacePath))">
+                    @(_isRunning ? $"⏳ Generating {_currentIndex}/{_totalCount}..." : $"⚡ Generate {_selected.Count} Entity")
+                </button>
+            </div>
+        </div>
+    </div>
+}
+
+@code {
+    [Parameter] public bool IsOpen { get; set; }
+    [Parameter] public ScaffoldOptions Options { get; set; } = new();
+    [Parameter] public bool OverwriteExisting { get; set; } = true;
+    [Parameter] public EventCallback OnClose { get; set; }
+    [Parameter] public EventCallback<List<string>> OnCompleted { get; set; }
+
+    private List<EntityModel> _orderedEntities = new();
+    private HashSet<string> _selected = new(StringComparer.OrdinalIgnoreCase);
+    private bool _hasCycle = false;
+    private bool _isRunning = false;
+    private int _currentIndex = 0;
+    private int _totalCount = 0;
+    private bool _wasOpen = false;
+    private List<(string Message, bool IsError)> _progressLogs = new();
+
+    protected override void OnParametersSet()
+    {
+        if (IsOpen && !_wasOpen)
+        {
+            _wasOpen = true;
+            _progressLogs.Clear();
+            var (sorted, hasCycle) = Generator.SortByForeignKeyDependencies(
+                State.Entities.Where(e => !string.IsNullOrWhiteSpace(e.EntityName) && e.Properties.Any()));
+            _orderedEntities = sorted;
+            _hasCycle = hasCycle;
+            SelectAllNew();
+            if (_selected.Count == 0)
+                SelectAll();
+        }
+        else if (!IsOpen)
+        {
+            _wasOpen = false;
+        }
+    }
+
+    private void SelectAllNew()
+        => _selected = _orderedEntities.Where(e => !e.IsFromWorkspace).Select(e => e.EntityName).ToHashSet(StringComparer.OrdinalIgnoreCase);
+
+    private void SelectAll()
+        => _selected = _orderedEntities.Select(e => e.EntityName).ToHashSet(StringComparer.OrdinalIgnoreCase);
+
+    private void ToggleEntity(string name, bool isChecked)
+    {
+        if (isChecked) _selected.Add(name);
+        else _selected.Remove(name);
+    }
+
+    private async Task RunBatchAsync()
+    {
+        if (string.IsNullOrEmpty(State.WorkspacePath)) return;
+
+        var queue = _orderedEntities.Where(e => _selected.Contains(e.EntityName)).ToList();
+        _isRunning = true;
+        _currentIndex = 0;
+        _totalCount = queue.Count;
+        _progressLogs.Clear();
+        var errors = new List<string>();
+        StateHasChanged();
+
+        foreach (var entity in queue)
+        {
+            _currentIndex++;
+            int ok = 0, err = 0;
+            StateHasChanged();
+
+            await foreach (var result in Generator.ScaffoldAsync(
+                State.WorkspacePath,
+                State.RootNamespace ?? "MyProject",
+                entity,
+                Options,
+                OverwriteExisting,
+                State.Enums))
+            {
+                if (result.Success) ok++;
+                else if (result.Error?.Contains("skipped") != true)
+                {
+                    err++;
+                    errors.Add($"[{entity.EntityName}] {result.RelativePath} — {result.Error}");
+                }
+            }
+
+            _progressLogs.Add(err == 0
+                ? ($"✅ [{_currentIndex}/{_totalCount}] {entity.EntityName}: {ok} files generated.", false)
+                : ($"⚠ [{_currentIndex}/{_totalCount}] {entity.EntityName}: {ok} ok, {err} error(s).", true));
+            StateHasChanged();
+        }
+
+        _isRunning = false;
+        StateHasChanged();
+        await OnCompleted.InvokeAsync(errors);
+    }
+
+    private Task CloseAsync() => _isRunning ? Task.CompletedTask : OnClose.InvokeAsync();
+}
