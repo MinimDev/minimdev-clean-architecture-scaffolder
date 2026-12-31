@@ -33,9 +33,9 @@
   --font-ui:   'Inter', system-ui, sans-serif;
   --font-code: 'JetBrains Mono', 'Cascadia Code', monospace;
 
-  --sidebar-w:      230px;
-  --panel-right-w:  310px;
-  --header-h:       44px;
+  --sidebar-w:      252px;
+  --panel-right-w:  324px;
+  --header-h:       48px;
 }
 
 .app-shell[data-theme="dark"] {
@@ -83,14 +83,62 @@ body {
 .app-shell {
   display: grid;
   grid-template-rows: var(--header-h) 1fr;
-  grid-template-columns: var(--sidebar-w) 1fr var(--panel-right-w);
+  grid-template-columns: var(--sidebar-w) 5px 1fr 5px var(--panel-right-w);
   grid-template-areas:
-    "header header header"
-    "sidebar main right-panel";
+    "header header header header header"
+    "sidebar resizer-left main resizer-right right-panel";
   height: 100vh;
   overflow: hidden;
   background: var(--bg-primary);
   color: var(--text-primary);
+}
+
+.main-canvas {
+  grid-area: main;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  min-width: 320px;
+  background: var(--bg-primary);
+}
+
+/* ── Resizable Split Handles ── */
+.pane-resizer {
+  position: relative;
+  cursor: ew-resize;
+  cursor: col-resize;
+  background: var(--border);
+  transition: background .15s ease;
+  touch-action: none;
+  z-index: 30;
+}
+
+.pane-resizer::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: -5px;
+  right: -5px;
+  cursor: ew-resize;
+  cursor: col-resize;
+}
+
+.resizer-left { grid-area: resizer-left; }
+.resizer-right { grid-area: resizer-right; }
+
+.pane-resizer:hover,
+.pane-resizer.is-dragging {
+  background: var(--accent-primary);
+}
+
+html.is-resizing-col,
+html.is-resizing-col *,
+body.is-resizing-col,
+body.is-resizing-col * {
+  cursor: ew-resize !important;
+  cursor: col-resize !important;
+  user-select: none !important;
 }
 
 /* ── Header ────────────────── */
@@ -911,4 +959,97 @@ main {
   border-radius: 99px;
   white-space: nowrap;
 }
+
+/* ── v1.2 UI/UX Polish Overrides ────────────────────────── */
+:root {
+  --bg-primary:   #f4f6fa;
+  --bg-secondary: #ffffff;
+  --bg-surface:   #ffffff;
+  --bg-elevated:  #e9edf5;
+  --bg-hover:     #eef2ff;
+  --border:       rgba(15, 23, 42, 0.09);
+  --shadow-sm:    0 1px 2px rgba(15, 23, 42, 0.05);
+  --shadow-md:    0 12px 32px rgba(15, 23, 42, 0.14);
+}
+
+.app-shell[data-theme="dark"] {
+  --bg-primary:   #0b1120;
+  --bg-secondary: #111827;
+  --bg-surface:   #172033;
+  --bg-elevated:  #253047;
+  --bg-hover:     #1f2a42;
+  --border:       rgba(148, 163, 184, 0.14);
+  --shadow-sm:    0 1px 3px rgba(0, 0, 0, 0.35);
+  --shadow-md:    0 16px 40px rgba(0, 0, 0, 0.55);
+}
+
+.app-header {
+  box-shadow: var(--shadow-sm);
+  z-index: 20;
+}
+
+.app-header button,
+.theme-toggle-btn {
+  -webkit-app-region: no-drag;
+  border-radius: 8px;
+  transition: background .15s ease, border-color .15s ease, transform .08s ease;
+}
+
+.theme-toggle-btn:hover:not(:disabled) {
+  border-color: var(--border-accent);
+  background: var(--bg-hover);
+}
+
+.sidebar,
+.layer-selector {
+  border: none;
+  background: var(--bg-secondary);
+}
+
+.workspace-box {
+  box-shadow: var(--shadow-sm);
+  border-radius: 10px;
+}
+
+.entity-item {
+  border-radius: 8px;
+  padding: 8px 10px;
+  transition: background .12s ease, border-color .12s ease, box-shadow .12s ease;
+}
+
+.entity-item.active {
+  box-shadow: inset 3px 0 0 var(--accent-primary);
+}
+
+.modal-box {
+  border-radius: 14px;
+  box-shadow: var(--shadow-md);
+  border: 1px solid var(--border);
+}
+
+button:disabled,
+.btn-confirm:disabled,
+.preset-chip:disabled,
+.scaffold-btn:disabled,
+.theme-toggle-btn:disabled {
+  opacity: 0.45 !important;
+  cursor: not-allowed !important;
+  filter: grayscale(0.2);
+}
+
+.form-input:focus,
+.sidebar-search-input:focus {
+  outline: none;
+  border-color: var(--accent-primary);
+  box-shadow: 0 0 0 3px var(--accent-glow);
+}
+
+.layer-group {
+  border-radius: 10px;
+  border: 1px solid var(--border);
+  background: var(--bg-surface);
+  overflow: hidden;
+  margin-bottom: 6px;
+}
+
 

@@ -2,6 +2,8 @@
 @inject AppState State
 @inject AppUpdateService UpdateService
 @inject ProjectRunnerService Runner
+@inject NativeCursorService CursorService
+@inject IJSRuntime JS
 @implements IDisposable
 
 <div class="app-shell" data-theme="@_theme">
@@ -44,7 +46,7 @@
         }
 
         <button class="theme-toggle-btn"
-                style="@(Runner.IsAnyRunning ? "border-color:#4ade80; color:#86efac;" : "")"
+                style="@(Runner.IsAnyRunning ? "border-color:#16a34a; background:#16a34a; color:#ffffff; font-weight:700;" : "")"
                 @onclick="() => _showRunModal = true"
                 disabled="@(string.IsNullOrEmpty(State.WorkspacePath))"
                 title="Run WebAPI & WebUI from ArchStudio">
@@ -68,10 +70,16 @@
     <!-- ── Sidebar ── -->
     <Sidebar />
 
+    <!-- ── Left Resizer ── -->
+    <div class="pane-resizer resizer-left" style="cursor: ew-resize;" title="Drag to resize sidebar (double-click to reset)"></div>
+
     <!-- ── Main Canvas ── -->
-    <main style="overflow:hidden;display:flex;flex-direction:column;">
+    <main class="main-canvas">
         @Body
     </main>
+
+    <!-- ── Right Resizer ── -->
+    <div class="pane-resizer resizer-right" style="cursor: ew-resize;" title="Drag to resize panel (double-click to reset)"></div>
 
     <!-- ── Right Panel ── -->
     <LayerSelector />
@@ -87,6 +95,7 @@
     private string _theme = "dark";
     private bool _showMigrationsModal = false;
     private bool _showRunModal = false;
+    private DotNetObjectReference<MainLayout>? _selfRef;
     private bool _isCheckingUpdate = false;
     private bool _hasUpdate = false;
     private bool _isUpdating = false;
@@ -99,6 +108,25 @@
         _theme = Microsoft.Maui.Storage.Preferences.Default.Get("AppTheme", "dark");
         State.OnStateChanged += StateHasChanged;
         Runner.OnChanged += HandleRunnerChanged;
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (firstRender)
+        {
+            try
+            {
+                _selfRef = DotNetObjectReference.Create(this);
+                await JS.InvokeVoidAsync("archStudioLayout.init", _selfRef);
+            }
+            catch { }
+        }
+    }
+
+    [JSInvokable]
+    public void SetResizeCursor(bool active)
+    {
+        CursorService.SetResizeCursor(active);
     }
 
     private void HandleRunnerChanged() => _ = InvokeAsync(StateHasChanged);
@@ -153,5 +181,6 @@
     {
         State.OnStateChanged -= StateHasChanged;
         Runner.OnChanged -= HandleRunnerChanged;
+        _selfRef?.Dispose();
     }
 }

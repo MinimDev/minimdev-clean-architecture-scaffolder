@@ -28,12 +28,14 @@
                         </select>
                     </div>
 
-                    <button class="btn-confirm" style="padding:6px 14px; font-size:12px;"
+                    <button class="btn-confirm"
+                            style="padding:6px 14px; font-size:12px; opacity:@(Runner.IsAnyRunning ? "0.45" : "1"); cursor:@(Runner.IsAnyRunning ? "not-allowed" : "pointer");"
                             @onclick="StartAllAsync"
                             disabled="@(string.IsNullOrEmpty(State.WorkspacePath) || Runner.IsAnyRunning)">
                         ▶ Start All
                     </button>
-                    <button class="preset-chip" style="padding:6px 14px; font-size:12px; border-color:#f87171; color:#fca5a5;"
+                    <button class="preset-chip"
+                            style="padding:6px 14px; font-size:12px; font-weight:700; border-color:@(Runner.IsAnyRunning ? "#dc2626" : "var(--border)"); background:@(Runner.IsAnyRunning ? "#dc2626" : "transparent"); color:@(Runner.IsAnyRunning ? "#ffffff" : "var(--text-muted)"); opacity:@(Runner.IsAnyRunning ? "1" : "0.5"); cursor:@(Runner.IsAnyRunning ? "pointer" : "not-allowed");"
                             @onclick="() => Runner.StopAll()"
                             disabled="@(!Runner.IsAnyRunning)">
                         ⏹ Stop All
@@ -60,12 +62,12 @@
                         <div style="display:flex; gap:6px; flex-wrap:wrap; align-items:center;">
                             @if (Runner.WebApi.State is RunServiceState.Starting or RunServiceState.Running)
                             {
-                                <button class="preset-chip" style="font-size:11px; padding:4px 10px; border-color:#f87171; color:#fca5a5;"
+                                <button class="preset-chip" style="font-size:11px; padding:4px 10px; font-weight:700; border-color:#dc2626; background:#dc2626; color:#ffffff;"
                                         @onclick='() => Runner.Stop("WebAPI")'>⏹ Stop</button>
                             }
                             else
                             {
-                                <button class="preset-chip" style="font-size:11px; padding:4px 10px; border-color:#4ade80; color:#86efac;"
+                                <button class="preset-chip" style="font-size:11px; padding:4px 10px; font-weight:700; border-color:#16a34a; background:#16a34a; color:#ffffff;"
                                         @onclick='() => StartServiceAsync("WebAPI")'>▶ Start</button>
                             }
                             @if (!string.IsNullOrEmpty(Runner.WebApi.ActiveUrl))
@@ -101,12 +103,12 @@
                             <div style="display:flex; gap:6px; flex-wrap:wrap; align-items:center;">
                                 @if (Runner.WebUI.State is RunServiceState.Starting or RunServiceState.Running)
                                 {
-                                    <button class="preset-chip" style="font-size:11px; padding:4px 10px; border-color:#f87171; color:#fca5a5;"
+                                    <button class="preset-chip" style="font-size:11px; padding:4px 10px; font-weight:700; border-color:#dc2626; background:#dc2626; color:#ffffff;"
                                             @onclick='() => Runner.Stop("WebUI")'>⏹ Stop</button>
                                 }
                                 else
                                 {
-                                    <button class="preset-chip" style="font-size:11px; padding:4px 10px; border-color:#4ade80; color:#86efac;"
+                                    <button class="preset-chip" style="font-size:11px; padding:4px 10px; font-weight:700; border-color:#16a34a; background:#16a34a; color:#ffffff;"
                                             @onclick='() => StartServiceAsync("WebUI")'>▶ Start</button>
                                 }
                                 @if (!string.IsNullOrEmpty(Runner.WebUI.ActiveUrl))
