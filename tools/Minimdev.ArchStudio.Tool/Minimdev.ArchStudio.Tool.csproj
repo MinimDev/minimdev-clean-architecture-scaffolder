@@ -1,0 +1,29 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+
+    <!-- NuGet .NET Global Tool configuration -->
+    <PackAsTool>true</PackAsTool>
+    <ToolCommandName>archstudio</ToolCommandName>
+    <PackageId>Minimdev.ArchStudio</PackageId>
+    <Version>1.1.0</Version>
+    <Title>MinimDev ArchStudio Launcher</Title>
+    <Authors>Minimdev</Authors>
+    <Company>Minimdev</Company>
+    <Description>Lightweight .NET Global Tool launcher for MinimDev ArchStudio (Clean Architecture &amp; CQRS desktop scaffolder for .NET 10). Installs, launches, updates, and uninstalls ArchStudio seamlessly on Windows.</Description>
+    <PackageTags>clean-architecture;scaffolder;cqrs;dotnet-tool;blazor;mudblazor;minimdev</PackageTags>
+    <PackageLicenseExpression>MIT</PackageLicenseExpression>
+    <PackageProjectUrl>https://github.com/MinimDev/minimdev-clean-architecture-scaffolder</PackageProjectUrl>
+    <RepositoryUrl>https://github.com/MinimDev/minimdev-clean-architecture-scaffolder</RepositoryUrl>
+    <PackageReadmeFile>README.md</PackageReadmeFile>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <None Include="..\..\README.md" Pack="true" PackagePath="\" />
+  </ItemGroup>
+
+</Project>
