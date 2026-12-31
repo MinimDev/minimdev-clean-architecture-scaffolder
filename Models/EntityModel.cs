@@ -4,6 +4,7 @@ public class EntityModel
 {
     public Guid Id { get; set; } = Guid.NewGuid();
     public string EntityName { get; set; } = string.Empty;
+    public string PluralNameOverride { get; set; } = string.Empty;
     public string TableName { get; set; } = string.Empty;
     public string DbSchema { get; set; } = "dbo";
     public string IconName { get; set; } = "Inventory2";
@@ -39,14 +40,10 @@ public class EntityModel
         .Where(p => !p.IsAuditableProperty && !p.IsNavigationProperty)
         .Concat(FkProperties);
     
-    // Auto-derived
-    public string EntityNamePlural => string.IsNullOrWhiteSpace(EntityName)
-        ? string.Empty
-        : EntityName.EndsWith("y", StringComparison.OrdinalIgnoreCase)
-            ? EntityName[..^1] + "ies"
-            : EntityName.EndsWith("s", StringComparison.OrdinalIgnoreCase)
-                ? EntityName + "es"
-                : EntityName + "s";
+    // Auto-derived (supports manual override)
+    public string EntityNamePlural => !string.IsNullOrWhiteSpace(PluralNameOverride)
+        ? PluralNameOverride.Trim()
+        : ArchStudio.Services.Pluralizer.Pluralize(EntityName);
 
     public string EntityNameCamelCase => string.IsNullOrWhiteSpace(EntityName)
         ? string.Empty

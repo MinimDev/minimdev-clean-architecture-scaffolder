@@ -1,0 +1,50 @@
+{{~ if has_custom_types ~}}
+using {{ root_namespace }}.Domain.Enums;
+{{~ end ~}}
+using {{ root_namespace }}.Domain.Entities;
+using Shouldly;
+
+namespace {{ root_namespace }}.Domain.UnitTests.Entities;
+
+public class {{ entity_name }}Tests
+{
+    [Fact]
+    public void Create_WithValidArguments_InitializesEntity()
+    {
+        var entity = {{ entity_name }}.Create(
+{{- for prop in entity_properties -}}
+    {{- if prop.is_nullable -}}
+        null
+    {{- else if prop.data_type == "string" -}}
+        "Sample {{ prop.name }}"
+    {{- else if prop.data_type == "int" || prop.data_type == "long" || prop.data_type == "short" -}}
+        1
+    {{- else if prop.data_type == "decimal" -}}
+        10.50m
+    {{- else if prop.data_type == "double" -}}
+        10.5d
+    {{- else if prop.data_type == "float" -}}
+        10.5f
+    {{- else if prop.data_type == "bool" -}}
+        true
+    {{- else if prop.data_type == "Guid" -}}
+        Guid.NewGuid()
+    {{- else if prop.data_type == "DateTime" -}}
+        DateTime.UtcNow
+    {{- else if prop.data_type == "DateOnly" -}}
+        DateOnly.FromDateTime(DateTime.UtcNow)
+    {{- else if prop.data_type == "TimeOnly" -}}
+        TimeOnly.FromDateTime(DateTime.UtcNow)
+    {{- else if prop.data_type == "byte[]" -}}
+        Array.Empty<byte>()
+    {{- else -}}
+        default
+    {{- end -}}
+    {{- if !for.last }}, {{ end -}}
+{{- end -}}
+        );
+
+        entity.ShouldNotBeNull();
+        entity.Id.ShouldNotBe(Guid.Empty);
+    }
+}

@@ -24,8 +24,9 @@ public class CodeGenerator
     {
         bool hasWebUIProject = Directory.Exists(
             Path.Combine(workspacePath, "src", "Presentation", $"{rootNamespace}.WebUI"));
+        bool hasTestsFolder = Directory.Exists(Path.Combine(workspacePath, "tests"));
 
-        var tasks = BuildTaskList(entity, rootNamespace, options, hasWebUIProject);
+        var tasks = BuildTaskList(entity, rootNamespace, options, hasWebUIProject, hasTestsFolder);
 
         foreach (var (templatePath, outputRelativePath) in tasks)
         {
@@ -121,7 +122,7 @@ public class CodeGenerator
         }
     }
 
-    private List<(string Template, string Output)> BuildTaskList(EntityModel e, string ns, ScaffoldOptions opts, bool hasWebUIProject)
+    private List<(string Template, string Output)> BuildTaskList(EntityModel e, string ns, ScaffoldOptions opts, bool hasWebUIProject, bool hasTestsFolder)
     {
         var list = new List<(string, string)>();
         var n = e.EntityName;
@@ -227,6 +228,17 @@ public class CodeGenerator
                 $"src/Presentation/{ns}.WebUI/Components/Pages/{pl}/Edit{n}Dialog.razor"));
             list.Add(("WebUI/DetailDialog.sbn",
                 $"src/Presentation/{ns}.WebUI/Components/Pages/{pl}/{n}DetailDialog.razor"));
+        }
+
+        if (hasTestsFolder && opts.GenerateUnitTests)
+        {
+            if (opts.GenerateDomainEntity)
+                list.Add(("Tests/DomainEntityTests.sbn",
+                    $"tests/{ns}.Domain.UnitTests/Entities/{n}Tests.cs"));
+
+            if (opts.GenerateCreateCommand)
+                list.Add(("Tests/CreateCommandValidatorTests.sbn",
+                    $"tests/{ns}.Application.UnitTests/Features/{pl}/Commands/Create{n}/Create{n}CommandValidatorTests.cs"));
         }
 
         return list;

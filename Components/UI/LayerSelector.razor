@@ -198,6 +198,27 @@
             }
         </div>
 
+        <!-- Tests Accordion -->
+        <div class="layer-group" style="margin-top:4px; opacity:@(State.HasTestsFolder ? "1" : "0.55")">
+            <div class="layer-group-header" @onclick="() => _expandTests = !_expandTests">
+                <div style="display:flex; align-items:center; gap:6px;">
+                    <span class="accordion-arrow">@(_expandTests ? "▼" : "▶")</span>
+                    <span class="layer-group-title">🧪 Unit Tests @(State.HasTestsFolder ? "" : "(No tests/)")</span>
+                </div>
+                <span class="layer-count-badge @(_opts.GenerateUnitTests ? "active" : "")">@(_opts.GenerateUnitTests ? "1/1" : "0/1")</span>
+            </div>
+            @if (_expandTests)
+            {
+                <div class="layer-group-body">
+                    <div class="layer-item">
+                        <input type="checkbox" id="chk-unit-tests" @bind="_opts.GenerateUnitTests" disabled="@(!State.HasTestsFolder)" />
+                        <label for="chk-unit-tests">Domain & Validator Tests</label>
+                        <span class="layer-file">tests/</span>
+                    </div>
+                </div>
+            }
+        </div>
+
         <!-- Post-Scaffold Accordion -->
         <div class="layer-group" style="margin-top:4px">
             <div class="layer-group-header" @onclick="() => _expandPostScaffold = !_expandPostScaffold">
@@ -315,6 +336,7 @@
     private bool _expandPersistence = true;
     private bool _expandWebApi = true;
     private bool _expandWebUi = true;
+    private bool _expandTests = true;
     private bool _expandPostScaffold = false;
     private bool _isTerminalExpanded = true;
 
@@ -335,7 +357,7 @@
                                     (_opts.InjectWebUIDependencies ? 1 : 0) +
                                     (_opts.InjectNavMenu ? 1 : 0);
     private int PostScaffoldActiveCount => (_overwriteExisting ? 1 : 0) + (_opts.InjectDbContext ? 1 : 0);
-    private int TotalActiveCount => DomainActiveCount + AppActiveCount + PersistenceActiveCount + WebApiActiveCount + WebUiActiveCount;
+    private int TotalActiveCount => DomainActiveCount + AppActiveCount + PersistenceActiveCount + WebApiActiveCount + WebUiActiveCount + (_opts.GenerateUnitTests ? 1 : 0);
 
     private string? _lastCheckedWorkspace;
 
@@ -365,6 +387,11 @@
             _opts.InjectWebUIDependencies = false;
             _opts.InjectNavMenu = false;
             _expandWebUi = false;
+        }
+        if (!State.HasTestsFolder)
+        {
+            _opts.GenerateUnitTests = false;
+            _expandTests = false;
         }
     }
 

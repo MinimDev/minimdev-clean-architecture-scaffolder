@@ -24,4 +24,7 @@ public class ScaffoldOptions
     public bool GenerateWebUIPages { get; set; } = true;
     public bool InjectWebUIDependencies { get; set; } = true;
     public bool InjectNavMenu { get; set; } = false;
+
+    // Tests
+    public bool GenerateUnitTests { get; set; } = true;
 }

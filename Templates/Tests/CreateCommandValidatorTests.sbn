@@ -1,0 +1,52 @@
+using {{ root_namespace }}.Application.Features.{{ entity_name_plural }}.Commands.Create{{ entity_name }};
+using FluentValidation.TestHelper;
+
+namespace {{ root_namespace }}.Application.UnitTests.Features.{{ entity_name_plural }}.Commands.Create{{ entity_name }};
+
+public class Create{{ entity_name }}CommandValidatorTests
+{
+    private readonly Create{{ entity_name }}CommandValidator _validator = new();
+
+    [Fact]
+    public void Validate_WithValidCommand_HasNoValidationErrors()
+    {
+        var command = new Create{{ entity_name }}Command
+        {
+{{~ for prop in dto_properties ~}}
+    {{~ if !prop.is_nullable ~}}
+        {{~ if prop.data_type == "string" ~}}
+            {{ prop.name }} = "Valid",
+        {{~ else if prop.data_type == "int" || prop.data_type == "long" || prop.data_type == "short" ~}}
+            {{ prop.name }} = 1,
+        {{~ else if prop.data_type == "decimal" ~}}
+            {{ prop.name }} = 10.0m,
+        {{~ else if prop.data_type == "double" ~}}
+            {{ prop.name }} = 10.0d,
+        {{~ else if prop.data_type == "float" ~}}
+            {{ prop.name }} = 10.0f,
+        {{~ else if prop.data_type == "Guid" ~}}
+            {{ prop.name }} = Guid.NewGuid(),
+        {{~ end ~}}
+    {{~ end ~}}
+{{~ end ~}}
+        };
+
+        var result = _validator.TestValidate(command);
+
+        result.ShouldNotHaveAnyValidationErrors();
+    }
+{{~ for prop in dto_properties ~}}
+    {{~ if !prop.is_nullable && prop.data_type == "string" ~}}
+
+    [Fact]
+    public void Validate_WithEmpty{{ prop.name }}_HasValidationError()
+    {
+        var command = new Create{{ entity_name }}Command { {{ prop.name }} = string.Empty };
+
+        var result = _validator.TestValidate(command);
+
+        result.ShouldHaveValidationErrorFor(x => x.{{ prop.name }});
+    }
+    {{~ end ~}}
+{{~ end ~}}
+}
