@@ -1,0 +1,182 @@
+@using ArchStudio.Services
+@inject AppState State
+@inject WorkspaceFileService FileService
+@inject EditorTabService Tabs
+@implements IDisposable
+
+<div class="explorer-panel">
+    <div class="explorer-header">
+        <span class="sidebar-section" style="padding:0;">Explorer</span>
+        <div style="display:flex; gap:3px;">
+            <button class="explorer-icon-btn" title="New File" @onclick="() => _showNewFile = !_showNewFile"
+                    disabled="@string.IsNullOrEmpty(State.WorkspacePath)">
+                <StudioIcon Name="plus" Size="13" />
+            </button>
+            <button class="explorer-icon-btn" title="Refresh" @onclick="Refresh"
+                    disabled="@string.IsNullOrEmpty(State.WorkspacePath)">
+                <StudioIcon Name="refresh" Size="13" />
+            </button>
+        </div>
+    </div>
+
+    @if (_showNewFile && !string.IsNullOrEmpty(State.WorkspacePath))
+    {
+        <div style="padding:4px 8px; display:flex; gap:4px;">
+            <input class="sidebar-search-input" style="flex:1; font-size:11px; padding:4px 6px;"
+                   placeholder="src/path/File.cs"
+                   @bind="_newFilePath"
+                   @onkeydown="HandleNewFileKey" />
+            <button class="explorer-icon-btn" title="Create" @onclick="CreateNewFileAsync">
+                <StudioIcon Name="save" Size="12" />
+            </button>
+        </div>
+    }
+
+    <div class="explorer-tree">
+        @if (string.IsNullOrEmpty(State.WorkspacePath))
+        {
+            <div style="padding:18px 10px; color:var(--text-muted); font-size:11px; text-align:center;">
+                Open a workspace folder to browse project files.
+            </div>
+        }
+        else
+        {
+            @RenderFolder(null, 0)
+        }
+    </div>
+</div>
+
+@code {
+    private readonly HashSet<string> _expandedDirs = new(StringComparer.OrdinalIgnoreCase);
+    private readonly Dictionary<string, List<WorkspaceFileEntry>> _cache = new(StringComparer.OrdinalIgnoreCase);
+    private string? _lastWorkspace;
+    private bool _showNewFile = false;
+    private string _newFilePath = string.Empty;
+
+    protected override void OnInitialized()
+    {
+        State.OnStateChanged += HandleWorkspaceChanged;
+        Tabs.OnChanged += HandleTabsChanged;
+        Refresh();
+    }
+
+    private void HandleWorkspaceChanged()
+    {
+        if (State.WorkspacePath != _lastWorkspace)
+        {
+            _lastWorkspace = State.WorkspacePath;
+            _expandedDirs.Clear();
+            _cache.Clear();
+            if (!string.IsNullOrEmpty(State.WorkspacePath))
+            {
+                _expandedDirs.Add("src");
+            }
+        }
+        StateHasChanged();
+    }
+
+    private void HandleTabsChanged() => _ = InvokeAsync(StateHasChanged);
+
+    private void Refresh()
+    {
+        _cache.Clear();
+        _lastWorkspace = State.WorkspacePath;
+        StateHasChanged();
+    }
+
+    private List<WorkspaceFileEntry> GetEntries(string? relDir)
+    {
+        var key = relDir ?? string.Empty;
+        if (!_cache.TryGetValue(key, out var list))
+        {
+            list = FileService.GetChildren(State.WorkspacePath ?? string.Empty, relDir);
+            _cache[key] = list;
+        }
+        return list;
+    }
+
+    private void ToggleDir(string relDir)
+    {
+        if (!_expandedDirs.Remove(relDir))
+            _expandedDirs.Add(relDir);
+    }
+
+    private async Task OpenFileAsync(string relPath)
+    {
+        if (string.IsNullOrEmpty(State.WorkspacePath)) return;
+        await Tabs.OpenFileAsync(State.WorkspacePath, relPath);
+    }
+
+    private async Task HandleNewFileKey(KeyboardEventArgs e)
+    {
+        if (e.Key == "Enter") await CreateNewFileAsync();
+        else if (e.Key == "Escape") { _showNewFile = false; _newFilePath = string.Empty; }
+    }
+
+    private async Task CreateNewFileAsync()
+    {
+        if (string.IsNullOrEmpty(State.WorkspacePath) || string.IsNullOrWhiteSpace(_newFilePath)) return;
+        try
+        {
+            var rel = _newFilePath.Trim().Replace('\\', '/');
+            await FileService.CreateFileAsync(State.WorkspacePath, rel);
+            _showNewFile = false;
+            _newFilePath = string.Empty;
+            Refresh();
+            await Tabs.OpenFileAsync(State.WorkspacePath, rel);
+        }
+        catch { }
+    }
+
+    private RenderFragment RenderFolder(string? relDir, int depth) => __builder =>
+    {
+        foreach (var entry in GetEntries(relDir))
+        {
+            var padLeft = 8 + depth * 12;
+            if (entry.IsDirectory)
+            {
+                var isOpen = _expandedDirs.Contains(entry.RelativePath);
+                <div class="tree-row tree-dir" style="padding-left:@($"{padLeft}px");"
+                     @onclick="() => ToggleDir(entry.RelativePath)">
+                    <StudioIcon Name="@(isOpen ? "chevron-down" : "chevron-right")" Size="11" Style="opacity:.7;" />
+                    <StudioIcon Name="@(isOpen ? "folder-open" : "folder")" Size="13" Style="color:#eab308;" />
+                    <span class="tree-label">@entry.Name</span>
+                </div>
+                @if (isOpen)
+                {
+                    @RenderFolder(entry.RelativePath, depth + 1)
+                }
+            }
+            else
+            {
+                var isActive = string.Equals(Tabs.ActiveFilePath, entry.RelativePath, StringComparison.OrdinalIgnoreCase);
+                <div class="tree-row tree-file @(isActive ? "active" : "")" style="padding-left:@($"{padLeft + 14}px");"
+                     title="@entry.RelativePath"
+                     @onclick="() => OpenFileAsync(entry.RelativePath)">
+                    <span class="file-ext-dot" style="background:@GetExtColor(entry.Extension);"></span>
+                    <span class="tree-label">@entry.Name</span>
+                </div>
+            }
+        }
+    };
+
+    private static string GetExtColor(string ext) => ext switch
+    {
+        ".cs" => "#22c55e",
+        ".razor" => "#a855f7",
+        ".json" => "#eab308",
+        ".csproj" or ".sln" or ".slnx" or ".props" => "#3b82f6",
+        ".yml" or ".yaml" => "#f43f5e",
+        ".md" => "#38bdf8",
+        ".sql" => "#f97316",
+        ".css" => "#06b6d4",
+        ".js" => "#facc15",
+        _ => "#94a3b8"
+    };
+
+    public void Dispose()
+    {
+        State.OnStateChanged -= HandleWorkspaceChanged;
+        Tabs.OnChanged -= HandleTabsChanged;
+    }
+}

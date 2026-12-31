@@ -25,6 +25,8 @@ public static class MauiProgram
         builder.Services.AddSingleton<SolutionBuildService>();
         builder.Services.AddSingleton<ProjectRunnerService>();
         builder.Services.AddSingleton<OutputBusService>();
+        builder.Services.AddSingleton<WorkspaceFileService>();
+        builder.Services.AddSingleton<EditorTabService>();
         builder.Services.AddSingleton<NativeCursorService>();
         builder.Services.AddSingleton<AppUpdateService>();
         builder.Services.AddSingleton<AppState>();

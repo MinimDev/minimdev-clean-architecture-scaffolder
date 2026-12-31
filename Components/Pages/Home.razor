@@ -1,5 +1,66 @@
 @page "/"
+@using ArchStudio.Services
+@inject AppState State
+@inject EditorTabService Tabs
+@implements IDisposable
 
-<PageTitle>MinimDevArchStudio</PageTitle>
+<PageTitle>MinimDev ArchStudio</PageTitle>
 
-<EntityBuilder />
+<div style="display:flex; flex-direction:column; height:100%; min-height:0; overflow:hidden;">
+    <!-- Multi-Tab Bar -->
+    <div class="editor-tab-bar">
+        <button class="editor-tab @(Tabs.ActiveFilePath == null ? "active" : "")"
+                @onclick="Tabs.ActivateDesigner">
+            <StudioIcon Name="entities" Size="12" />
+            <span>@(string.IsNullOrWhiteSpace(State.ActiveEntity?.EntityName) ? "Entity Designer" : State.ActiveEntity.EntityName)</span>
+        </button>
+
+        @foreach (var tab in Tabs.OpenFiles)
+        {
+            var isActive = string.Equals(Tabs.ActiveFilePath, tab.RelativePath, StringComparison.OrdinalIgnoreCase);
+            <div class="editor-tab @(isActive ? "active" : "")"
+                 title="@tab.RelativePath"
+                 @onclick="() => Tabs.ActivateFile(tab.RelativePath)">
+                <span>@tab.FileName</span>
+                @if (tab.IsDirty)
+                {
+                    <span class="tab-dirty-dot" title="Unsaved changes"></span>
+                }
+                <span class="tab-close-btn"
+                      title="Close tab"
+                      @onclick:stopPropagation="true"
+                      @onclick="() => Tabs.CloseTab(tab.RelativePath)">
+                    <StudioIcon Name="x" Size="11" />
+                </span>
+            </div>
+        }
+    </div>
+
+    <!-- Active Editor Content -->
+    <div style="flex:1; min-height:0; display:flex; flex-direction:column; overflow:hidden;">
+        @if (Tabs.ActiveTab != null)
+        {
+            <CodeEditorPane Tab="@Tabs.ActiveTab" />
+        }
+        else
+        {
+            <EntityBuilder />
+        }
+    </div>
+</div>
+
+@code {
+    protected override void OnInitialized()
+    {
+        State.OnStateChanged += HandleChanged;
+        Tabs.OnChanged += HandleChanged;
+    }
+
+    private void HandleChanged() => _ = InvokeAsync(StateHasChanged);
+
+    public void Dispose()
+    {
+        State.OnStateChanged -= HandleChanged;
+        Tabs.OnChanged -= HandleChanged;
+    }
+}

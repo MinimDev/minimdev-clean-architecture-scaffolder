@@ -1,0 +1,109 @@
+@using ArchStudio.Services
+@inject AppState State
+@inject EditorTabService Tabs
+@inject WorkspaceFileService Files
+@inject IJSRuntime JS
+@implements IDisposable
+
+@if (Tab != null)
+{
+    <div class="code-editor-shell">
+        <div class="code-editor-toolbar">
+            <div style="display:flex; align-items:center; gap:8px; min-width:0;">
+                <span style="font-family:var(--font-code); color:var(--text-primary); overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">
+                    @Tab.RelativePath
+                </span>
+                @if (Tab.IsDirty)
+                {
+                    <span style="color:#f59e0b; font-weight:700; font-size:10px;">● Unsaved</span>
+                }
+            </div>
+            <div style="display:flex; align-items:center; gap:6px; flex-shrink:0;">
+                <span style="font-size:10px; opacity:.8;">@LineCount lines</span>
+                <button class="drawer-action-btn" title="Reload from disk" @onclick="ReloadAsync">
+                    <StudioIcon Name="refresh" Size="12" />
+                    <span>Reload</span>
+                </button>
+                <button class="btn-confirm" style="padding:3px 10px; font-size:11px; display:inline-flex; align-items:center; gap:4px;"
+                        disabled="@(!Tab.IsDirty || string.IsNullOrEmpty(State.WorkspacePath))"
+                        @onclick="SaveAsync">
+                    <StudioIcon Name="save" Size="12" />
+                    <span>Save (Ctrl+S)</span>
+                </button>
+            </div>
+        </div>
+
+        <div class="code-editor-wrap">
+            <div id="code-editor-gutter" class="code-gutter">@GutterText</div>
+            <textarea id="code-editor-textarea"
+                      class="code-textarea"
+                      spellcheck="false"
+                      value="@Tab.Content"
+                      @oninput="HandleInput"></textarea>
+        </div>
+    </div>
+}
+
+@code {
+    [Parameter] public OpenFileTab? Tab { get; set; }
+
+    private DotNetObjectReference<CodeEditorPane>? _selfRef;
+
+    private int LineCount => string.IsNullOrEmpty(Tab?.Content) ? 1 : Tab.Content.Count(c => c == '\n') + 1;
+
+    private string GutterText
+        => string.Join('\n', Enumerable.Range(1, LineCount));
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (Tab == null) return;
+
+        if (_selfRef == null)
+            _selfRef = DotNetObjectReference.Create(this);
+
+        try
+        {
+            await JS.InvokeVoidAsync("archStudioEditor.attach", "code-editor-textarea", "code-editor-gutter", _selfRef);
+            if (Tab.PendingLine.HasValue)
+            {
+                var line = Tab.PendingLine.Value;
+                Tabs.ClearPendingLine(Tab.RelativePath);
+                await JS.InvokeVoidAsync("archStudioEditor.scrollToLine", "code-editor-textarea", line);
+            }
+        }
+        catch { }
+    }
+
+    private void HandleInput(ChangeEventArgs e)
+    {
+        if (Tab == null) return;
+        Tabs.UpdateContent(Tab.RelativePath, e.Value?.ToString() ?? string.Empty);
+    }
+
+    private async Task SaveAsync()
+    {
+        if (Tab == null || string.IsNullOrEmpty(State.WorkspacePath)) return;
+        await Tabs.SaveTabAsync(State.WorkspacePath, Tab.RelativePath);
+    }
+
+    [JSInvokable]
+    public Task SaveFromShortcutAsync() => SaveAsync();
+
+    private async Task ReloadAsync()
+    {
+        if (Tab == null || string.IsNullOrEmpty(State.WorkspacePath)) return;
+        try
+        {
+            var fresh = await Files.ReadFileAsync(State.WorkspacePath, Tab.RelativePath);
+            Tab.OriginalContent = fresh;
+            Tab.Content = fresh;
+            StateHasChanged();
+        }
+        catch { }
+    }
+
+    public void Dispose()
+    {
+        _selfRef?.Dispose();
+    }
+}

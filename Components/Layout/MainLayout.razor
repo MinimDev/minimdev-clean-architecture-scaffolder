@@ -3,6 +3,7 @@
 @inject AppUpdateService UpdateService
 @inject ProjectRunnerService Runner
 @inject OutputBusService OutputBus
+@inject EditorTabService Tabs
 @inject NativeCursorService CursorService
 @inject IJSRuntime JS
 @implements IDisposable
@@ -76,7 +77,7 @@
         {
             <div class="pane-resizer-h resizer-bottom" style="cursor: ns-resize;" title="Drag to resize output panel (double-click to reset)"></div>
         }
-        <BottomDrawer />
+        <BottomDrawer OnOpenFile="OpenFileFromDrawerAsync" />
     </div>
 
     <!-- ── Right Resizer ── -->
@@ -148,6 +149,12 @@
     public void SetCursorMode(string mode)
     {
         CursorService.SetCursorMode(mode);
+    }
+
+    private async Task OpenFileFromDrawerAsync((string Path, int? Line) payload)
+    {
+        if (string.IsNullOrEmpty(State.WorkspacePath)) return;
+        await Tabs.OpenFileAsync(State.WorkspacePath, payload.Path, payload.Line);
     }
 
     private async Task CheckUpdateAsync()

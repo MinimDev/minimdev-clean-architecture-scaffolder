@@ -6,109 +6,147 @@
 @inject WindowsFilePicker FilePicker
 @inject SchemaStorageService SchemaStorage
 @inject EntityParserService EntityParser
+@inject EditorTabService Tabs
 @implements IDisposable
 
-<nav class="sidebar">
-    <!-- Workspace -->
-    <div style="display:flex; justify-content:space-between; align-items:center; padding-right:10px;">
-        <div class="sidebar-section">Workspace</div>
-        <button @onclick="() => _showNewSolutionModal = true"
-                title="Scaffold a brand new Clean Architecture solution using 'dotnet new cleanarch'"
-                style="background:var(--accent-glow); border:1px solid var(--border); color:var(--accent-bright); border-radius:6px; padding:2px 8px; font-size:10px; font-weight:700; cursor:pointer;">
-            ✨ New Solution
+<nav class="sidebar sidebar-with-rail">
+    <!-- Activity Rail (42px) -->
+    <div class="activity-rail">
+        <button class="rail-btn @(_activeView == "entities" ? "active" : "")"
+                title="Entities & Schema"
+                @onclick='() => _activeView = "entities"'>
+            <StudioIcon Name="entities" Size="18" />
+        </button>
+        <button class="rail-btn @(_activeView == "explorer" ? "active" : "")"
+                title="Project File Explorer"
+                @onclick='() => _activeView = "explorer"'>
+            <StudioIcon Name="explorer" Size="18" />
+        </button>
+        <button class="rail-btn"
+                title="Domain Enums"
+                @onclick="() => _showEnumModal = true">
+            <StudioIcon Name="enums" Size="18" />
+        </button>
+        <div style="flex:1;"></div>
+        <button class="rail-btn"
+                title="Open Workspace Folder"
+                @onclick="PickWorkspaceAsync">
+            <StudioIcon Name="folder-open" Size="17" />
         </button>
     </div>
-    <div class="workspace-box" @onclick="PickWorkspaceAsync" title="Click to select project folder">
-        @if (string.IsNullOrEmpty(State.WorkspacePath))
+
+    <!-- Active Panel Body -->
+    <div class="sidebar-panel">
+        <!-- Workspace -->
+        <div style="display:flex; justify-content:space-between; align-items:center; padding-right:10px;">
+            <div class="sidebar-section">Workspace</div>
+            <button @onclick="() => _showNewSolutionModal = true"
+                    title="Scaffold a brand new Clean Architecture solution using 'dotnet new cleanarch'"
+                    style="background:var(--accent-glow); border:1px solid var(--border-accent); color:var(--accent-bright); border-radius:6px; padding:2px 7px; font-size:10px; font-weight:700; cursor:pointer;">
+                + New
+            </button>
+        </div>
+        <div class="workspace-box" @onclick="PickWorkspaceAsync" title="Click to select project folder">
+            @if (string.IsNullOrEmpty(State.WorkspacePath))
+            {
+                <div class="workspace-name" style="color:var(--text-muted)">No workspace selected</div>
+                <div class="workspace-path">Click to open a project folder</div>
+            }
+            else
+            {
+                <div class="workspace-name">@State.RootNamespace</div>
+                <div class="workspace-path">@State.WorkspacePath</div>
+                @if (_isScanning)
+                {
+                    <div style="font-size:10px;color:var(--accent-cyan);margin-top:2px;">Scanning entities...</div>
+                }
+            }
+        </div>
+
+        @if (_activeView == "explorer")
         {
-            <div class="workspace-name" style="color:var(--text-muted)">No workspace selected</div>
-            <div class="workspace-path">Click to open a project folder</div>
+            <FileExplorerPanel />
         }
         else
         {
-            <div class="workspace-name">@State.RootNamespace</div>
-            <div class="workspace-path">@State.WorkspacePath</div>
-            @if (_isScanning)
-            {
-                <div style="font-size:10px;color:var(--accent-cyan);margin-top:2px;">Scanning entities...</div>
-            }
-        }
-    </div>
-
-    <!-- Entity List Header & Search -->
-    <div style="padding: 6px 10px 4px;">
-        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom: 6px;">
-            <span class="sidebar-section" style="padding:0">Entities</span>
-            <span style="font-size:10px; font-weight:700; color:var(--accent-bright); background:var(--accent-glow); padding:1px 6px; border-radius:99px;">
-                @(FilteredEntities.Count()) / @State.Entities.Count
-            </span>
-        </div>
-        <div style="position:relative;">
-            <input class="sidebar-search-input"
-                   placeholder="🔍 Filter entities..."
-                   value="@_searchQuery"
-                   @oninput="ev => _searchQuery = ev.Value?.ToString() ?? string.Empty" />
-            @if (!string.IsNullOrEmpty(_searchQuery))
-            {
-                <button @onclick="() => _searchQuery = string.Empty"
-                        style="position:absolute; right:6px; top:50%; transform:translateY(-50%); background:none; border:none; color:var(--text-muted); cursor:pointer; font-size:11px;">✕</button>
-            }
-        </div>
-    </div>
-
-    <div class="entity-list">
-        @foreach (var entity in FilteredEntities)
-        {
-            <div class="entity-item @(State.ActiveEntity == entity ? "active" : "")"
-                 @onclick="() => State.SetActiveEntity(entity)">
-                <div style="min-width:0; flex:1;">
-                    <div style="display:flex; align-items:center; gap:6px;">
-                        <span class="entity-name" style="overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">
-                            @(string.IsNullOrWhiteSpace(entity.EntityName) ? "(unnamed)" : entity.EntityName)
-                        </span>
-                        @if (entity.IsFromWorkspace)
-                        {
-                            <span class="badge-source badge-workspace" title="Loaded from workspace Domain/Entities">WS</span>
-                        }
-                        else
-                        {
-                            <span class="badge-source badge-draft" title="Draft / New Entity">NEW</span>
-                        }
-                    </div>
-                    <div class="entity-props">@entity.Properties.Count props</div>
+            <!-- Entity List Header & Search -->
+            <div style="padding: 6px 10px 4px;">
+                <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom: 6px;">
+                    <span class="sidebar-section" style="padding:0">Entities</span>
+                    <span style="font-size:10px; font-weight:700; color:var(--accent-bright); background:var(--accent-glow); padding:1px 6px; border-radius:99px;">
+                        @(FilteredEntities.Count()) / @State.Entities.Count
+                    </span>
                 </div>
-                <button class="entity-delete-btn"
-                        @onclick:stopPropagation="true"
-                        @onclick="() => State.RemoveEntity(entity)"
-                        title="Remove entity">✕</button>
+                <div style="position:relative;">
+                    <input class="sidebar-search-input"
+                           placeholder="Filter entities..."
+                           value="@_searchQuery"
+                           @oninput="ev => _searchQuery = ev.Value?.ToString() ?? string.Empty" />
+                    @if (!string.IsNullOrEmpty(_searchQuery))
+                    {
+                        <button @onclick="() => _searchQuery = string.Empty"
+                                style="position:absolute; right:6px; top:50%; transform:translateY(-50%); background:none; border:none; color:var(--text-muted); cursor:pointer; font-size:11px;">✕</button>
+                    }
+                </div>
             </div>
-        }
-        @if (!FilteredEntities.Any())
-        {
-            <div style="padding:20px 10px;color:var(--text-muted);font-size:11px;text-align:center;line-height:1.7">
-                @(string.IsNullOrEmpty(_searchQuery) ? "No entities yet.\nClick below to add one." : "No matching entities found.")
-            </div>
-        }
-    </div>
 
-    <!-- Add Button -->
-    <div style="display:flex; gap:6px; padding:0 10px 6px;">
-        <button class="preset-chip" style="flex:1; font-size:10px; padding:4px 6px;" @onclick="() => _showEnumModal = true" title="Manage Domain Enums (Domain/Enums)">
-            🏷️ Enums (@State.Enums.Count)
-        </button>
+            <div class="entity-list">
+                @foreach (var entity in FilteredEntities)
+                {
+                    var isCore = OutputBusService.IsReservedCoreEntity(entity.EntityName);
+                    <div class="entity-item @(State.ActiveEntity == entity && Tabs.ActiveFilePath == null ? "active" : "")"
+                         @onclick="() => SelectEntity(entity)">
+                        <div style="min-width:0; flex:1;">
+                            <div style="display:flex; align-items:center; gap:5px;">
+                                <span class="entity-name" style="overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">
+                                    @(string.IsNullOrWhiteSpace(entity.EntityName) ? "(unnamed)" : entity.EntityName)
+                                </span>
+                                @if (isCore)
+                                {
+                                    <span title="Core template entity" style="color:#f59e0b; display:inline-flex;">
+                                        <StudioIcon Name="lock" Size="11" />
+                                    </span>
+                                }
+                                else if (entity.IsFromWorkspace)
+                                {
+                                    <span class="badge-source badge-workspace" title="Loaded from workspace Domain/Entities">WS</span>
+                                }
+                                else
+                                {
+                                    <span class="badge-source badge-draft" title="Draft / New Entity">NEW</span>
+                                }
+                            </div>
+                            <div class="entity-props">@entity.Properties.Count props</div>
+                        </div>
+                        <button class="entity-delete-btn"
+                                @onclick:stopPropagation="true"
+                                @onclick="() => State.RemoveEntity(entity)"
+                                title="Remove entity">✕</button>
+                    </div>
+                }
+                @if (!FilteredEntities.Any())
+                {
+                    <div style="padding:20px 10px;color:var(--text-muted);font-size:11px;text-align:center;line-height:1.7">
+                        @(string.IsNullOrEmpty(_searchQuery) ? "No entities yet.\nClick below to add one." : "No matching entities found.")
+                    </div>
+                }
+            </div>
+
+            <!-- Add Button -->
+            <div style="display:flex; gap:6px; padding:0 10px 6px;">
+                <button class="preset-chip" style="flex:1; font-size:10px; padding:4px 6px;" @onclick="ImportSchemaAsync" title="Import entities from .archstudio.json">
+                    Import
+                </button>
+                <button class="preset-chip" style="flex:1; font-size:10px; padding:4px 6px;" @onclick="ExportSchemaAsync" disabled="@(!State.Entities.Any())" title="Export entities to .archstudio.json">
+                    Export
+                </button>
+            </div>
+            <button class="sidebar-add-btn" @onclick="AddEntityAndDesign">
+                <StudioIcon Name="plus" Size="14" />
+                <span>New Entity</span>
+            </button>
+        }
     </div>
-    <div style="display:flex; gap:6px; padding:0 10px 6px;">
-        <button class="preset-chip" style="flex:1; font-size:10px; padding:4px 6px;" @onclick="ImportSchemaAsync" title="Import entities from .archstudio.json">
-            📥 Import JSON
-        </button>
-        <button class="preset-chip" style="flex:1; font-size:10px; padding:4px 6px;" @onclick="ExportSchemaAsync" disabled="@(!State.Entities.Any())" title="Export entities to .archstudio.json">
-            📤 Export JSON
-        </button>
-    </div>
-    <button class="sidebar-add-btn" @onclick="State.AddEntity">
-        <span style="font-size:16px;line-height:1">＋</span>
-        <span>New Entity</span>
-    </button>
 </nav>
 
 <NewSolutionModal IsOpen="@_showNewSolutionModal"
@@ -122,7 +160,20 @@
     private bool _isScanning = false;
     private bool _showNewSolutionModal = false;
     private bool _showEnumModal = false;
+    private string _activeView = "entities";
     private string _searchQuery = string.Empty;
+
+    private void SelectEntity(EntityModel entity)
+    {
+        State.SetActiveEntity(entity);
+        Tabs.ActivateDesigner();
+    }
+
+    private void AddEntityAndDesign()
+    {
+        State.AddEntity();
+        Tabs.ActivateDesigner();
+    }
 
     private IEnumerable<EntityModel> FilteredEntities =>
         string.IsNullOrWhiteSpace(_searchQuery)
