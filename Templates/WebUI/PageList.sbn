@@ -106,32 +106,32 @@
 {{~ end ~}}
                         <MudTh Style="text-align: right; width: 140px;">Actions</MudTh>
                     </HeaderContent>
-                    <RowTemplate>
+                    <RowTemplate Context="row">
 {{~ for prop in dto_properties ~}}
-                        <MudTd DataLabel="{{ prop.name }}">@context.{{ prop.name }}</MudTd>
+                        <MudTd DataLabel="{{ prop.name }}">@row.{{ prop.name }}</MudTd>
 {{~ end ~}}
 {{~ if use_base_entity ~}}
                         <MudTd DataLabel="Created">
                             <MudText Typo="Typo.caption" Color="Color.Secondary">
-                                @context.CreatedAt.ToString("MMM dd, yyyy")
+                                @row.CreatedAt.ToString("MMM dd, yyyy")
                             </MudText>
                         </MudTd>
 {{~ end ~}}
                         <MudTd DataLabel="Actions" Style="text-align: right;">
                             <div class="d-inline-flex align-center gap-1">
                                 <MudTooltip Text="View Details">
-                                    <MudIconButton Icon="@Icons.Material.Rounded.Visibility" Size="Size.Small" Class="action-icon-btn action-view" OnClick="@(() => OpenDetailDialog(context))" />
+                                    <MudIconButton Icon="@Icons.Material.Rounded.Visibility" Size="Size.Small" Class="action-icon-btn action-view" OnClick="@(() => OpenDetailDialog(row))" />
                                 </MudTooltip>
                                 @if (TokenProvider.HasPermission(Permissions.{{ entity_name_plural }}.Edit))
                                 {
                                     <MudTooltip Text="Edit">
-                                        <MudIconButton Icon="@Icons.Material.Rounded.Edit" Size="Size.Small" Class="action-icon-btn action-edit" OnClick="@(() => OpenEditDialog(context))" />
+                                        <MudIconButton Icon="@Icons.Material.Rounded.Edit" Size="Size.Small" Class="action-icon-btn action-edit" OnClick="@(() => OpenEditDialog(row))" />
                                     </MudTooltip>
                                 }
                                 @if (TokenProvider.HasPermission(Permissions.{{ entity_name_plural }}.Delete))
                                 {
                                     <MudTooltip Text="Delete">
-                                        <MudIconButton Icon="@Icons.Material.Rounded.DeleteOutline" Size="Size.Small" Class="action-icon-btn action-delete" OnClick="@(() => DeleteItem(context))" />
+                                        <MudIconButton Icon="@Icons.Material.Rounded.DeleteOutline" Size="Size.Small" Class="action-icon-btn action-delete" OnClick="@(() => DeleteItem(row))" />
                                     </MudTooltip>
                                 }
                             </div>
