@@ -16,6 +16,9 @@
 [Dd]ebugPublic/
 [Rr]elease/
 [Rr]eleases/
+[Pp]ublish/
+artifacts/
+*.nupkg
 x64/
 x86/
 [Ww][Ii][Nn]32/

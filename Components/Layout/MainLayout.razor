@@ -1,5 +1,6 @@
 @inherits LayoutComponentBase
 @inject AppState State
+@inject AppUpdateService UpdateService
 @implements IDisposable
 
 <div class="app-shell" data-theme="@_theme">
@@ -18,6 +19,26 @@
         </span>
         
         <div class="header-spacer"></div>
+
+        @if (_hasUpdate)
+        {
+            <button class="theme-toggle-btn"
+                    style="border-color:var(--accent-cyan); color:var(--accent-cyan);"
+                    @onclick="ApplyUpdateAsync"
+                    disabled="@_isUpdating"
+                    title="Download and install ArchStudio update">
+                @(_isUpdating ? $"⏳ Updating {_updateProgress}%..." : $"⬆️ Update v{_targetVersion}")
+            </button>
+        }
+        else
+        {
+            <button class="theme-toggle-btn"
+                    @onclick="CheckUpdateAsync"
+                    disabled="@_isCheckingUpdate"
+                    title="@(_updateMessage ?? $"Current version: {UpdateService.CurrentVersion}")">
+                @(_isCheckingUpdate ? "⏳ Checking..." : "🔄 Updates")
+            </button>
+        }
 
         <button class="theme-toggle-btn"
                 @onclick="() => _showMigrationsModal = true"
@@ -51,11 +72,56 @@
 @code {
     private string _theme = "dark";
     private bool _showMigrationsModal = false;
+    private bool _isCheckingUpdate = false;
+    private bool _hasUpdate = false;
+    private bool _isUpdating = false;
+    private int _updateProgress = 0;
+    private string? _targetVersion;
+    private string? _updateMessage;
 
     protected override void OnInitialized()
     {
         _theme = Microsoft.Maui.Storage.Preferences.Default.Get("AppTheme", "dark");
         State.OnStateChanged += StateHasChanged;
+    }
+
+    private async Task CheckUpdateAsync()
+    {
+        _isCheckingUpdate = true;
+        StateHasChanged();
+
+        var result = await UpdateService.CheckForUpdatesAsync();
+        _hasUpdate = result.HasUpdate;
+        _targetVersion = result.TargetVersion;
+        _updateMessage = result.Message;
+
+        _isCheckingUpdate = false;
+        StateHasChanged();
+    }
+
+    private async Task ApplyUpdateAsync()
+    {
+        _isUpdating = true;
+        _updateProgress = 0;
+        StateHasChanged();
+
+        try
+        {
+            await UpdateService.DownloadAndRestartAsync(progress =>
+            {
+                _ = InvokeAsync(() =>
+                {
+                    _updateProgress = progress;
+                    StateHasChanged();
+                });
+            });
+        }
+        catch (Exception ex)
+        {
+            _updateMessage = $"Update failed: {ex.Message}";
+            _isUpdating = false;
+            StateHasChanged();
+        }
     }
 
     private void ToggleTheme()

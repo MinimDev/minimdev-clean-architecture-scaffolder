@@ -14,13 +14,19 @@
         <Nullable>enable</Nullable>
         <EnableDefaultCssItems>false</EnableDefaultCssItems>
 
-        <DefaultItemExcludes>$(DefaultItemExcludes);AppTarget\**</DefaultItemExcludes>
+        <DefaultItemExcludes>$(DefaultItemExcludes);AppTarget\**;tools\**</DefaultItemExcludes>
 
         <!-- App metadata -->
         <ApplicationTitle>MinimDevArchStudio</ApplicationTitle>
         <ApplicationId>com.minimdev.archstudio</ApplicationId>
-        <ApplicationDisplayVersion>1.0</ApplicationDisplayVersion>
-        <ApplicationVersion>1</ApplicationVersion>
+        <Version>1.1.0</Version>
+        <ApplicationDisplayVersion>1.1.0</ApplicationDisplayVersion>
+        <ApplicationVersion>2</ApplicationVersion>
+        <Authors>Minimdev</Authors>
+        <Company>Minimdev</Company>
+        <Description>Desktop Clean Architecture &amp; CQRS Scaffolder for Minimdev.CleanArchitecture.Template (.NET 10 MAUI Blazor Hybrid).</Description>
+        <PackageLicenseExpression>MIT</PackageLicenseExpression>
+        <RepositoryUrl>https://github.com/MinimDev/minimdev-clean-architecture-scaffolder</RepositoryUrl>
         <WindowsPackageType>None</WindowsPackageType>
         <WindowsAppSDKSelfContained>true</WindowsAppSDKSelfContained>
         <WindowsAppSdkBootstrapInitialize>false</WindowsAppSdkBootstrapInitialize>
@@ -33,11 +39,11 @@
     </PropertyGroup>
 
     <ItemGroup>
-        <!-- Exclude AppTarget test folder to prevent compile conflicts -->
-        <Compile Remove="AppTarget\**" />
-        <Content Remove="AppTarget\**" />
-        <EmbeddedResource Remove="AppTarget\**" />
-        <None Remove="AppTarget\**" />
+        <!-- Exclude AppTarget & tools folders to prevent compile conflicts -->
+        <Compile Remove="AppTarget\**;tools\**" />
+        <Content Remove="AppTarget\**;tools\**" />
+        <EmbeddedResource Remove="AppTarget\**;tools\**" />
+        <None Remove="AppTarget\**;tools\**" />
     </ItemGroup>
 
     <ItemGroup>
@@ -74,6 +80,9 @@
 
         <!-- Template Engine -->
         <PackageReference Include="Scriban" Version="7.5.3" />
+
+        <!-- Desktop Installer & Auto-Update -->
+        <PackageReference Include="Velopack" Version="1.2.161" />
     </ItemGroup>
 
 </Project>
